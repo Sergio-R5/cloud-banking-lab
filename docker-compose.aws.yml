@@ -1,0 +1,62 @@
+# Override para AWS EC2:  docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d
+#  - Usa Amazon SQS real (credenciales temporales del rol IAM de la EC2, sin claves)
+#  - No levanta el emulador ElasticMQ (perfil "local")
+#  - Envia los logs de cada contenedor a CloudWatch Logs (driver awslogs)
+#  - Publica el gateway en el puerto 80
+# Variables (las escribe infra/aws/arranque-ec2.sh en .env): AWS_REGION, SQS_COLA, LOG_GROUP
+
+services:
+  sqs:
+    profiles: ["local"]
+
+  postgres:
+    restart: unless-stopped
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?}
+        awslogs-group: ${LOG_GROUP:?}
+        awslogs-stream: postgres
+
+  cuentas:
+    restart: unless-stopped
+    environment:
+      SQS_ENDPOINT: ""
+      SQS_COLA: ${SQS_COLA:?}
+      AWS_REGION: ${AWS_REGION:?}
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?}
+        awslogs-group: ${LOG_GROUP:?}
+        awslogs-stream: cuentas-service
+
+  transferencias:
+    restart: unless-stopped
+    environment:
+      SQS_ENDPOINT: ""
+      SQS_COLA: ${SQS_COLA:?}
+      AWS_REGION: ${AWS_REGION:?}
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?}
+        awslogs-group: ${LOG_GROUP:?}
+        awslogs-stream: transferencias-service
+
+  gateway:
+    restart: unless-stopped
+    ports: !override
+      - "80:8080"
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?}
+        awslogs-group: ${LOG_GROUP:?}
+        awslogs-stream: gateway

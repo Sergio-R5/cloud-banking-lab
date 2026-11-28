@@ -13,7 +13,7 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 |---|---|---|
 | _(por definir)_ | Project Manager | Planificación, tablero (issues), riesgos, integración, informe |
 | _(por definir)_ | Backend Developer | Endpoints, Saga, Circuit Breaker / Retry, pruebas funcionales |
-| _(por definir)_ | Cloud Security Engineer | VPC, Security Groups, IAM mínimo privilegio, secretos (SSM), logs |
+| Sergio Rubio ([@Sergio-R5](https://github.com/Sergio-R5)) | Cloud Security Engineer | VPC, Security Groups, IAM mínimo privilegio, secretos (SSM), logs |
 | _(por definir)_ | Database Engineer | Modelo de datos, transacciones, idempotencia, outbox, respaldos |
 
 La planificación y las tareas de cada rol están en los [Issues](../../issues) y [Milestones](../../milestones).
@@ -106,11 +106,21 @@ Las rutas internas (`/cuentas/{id}/debitos|creditos|reversos`, `/movimientos`) *
 
 ## Despliegue en AWS
 
-Ver issues del rol *Cloud Security Engineer*. Resumen del diseño: VPC con subred pública (EC2 con Docker) y SG que solo
-permite 80 desde Internet (sin SSH: acceso por Session Manager), rol IAM de la EC2 limitado a la cola SQS del proyecto,
-a los parámetros `/cloud-banking/*` de SSM Parameter Store y a CloudWatch Logs; contraseñas en SSM (SecureString),
-evidencias en S3. Variables de entorno de cada servicio: ver los `application.yml` (`DB_URL`, `DB_PASSWORD`,
-`SQS_COLA`, `AWS_REGION`, `ADMIN_TOKEN`, etc.). En AWS **no** se define `SQS_ENDPOINT`: se usa SQS real con el rol IAM.
+Toda la infraestructura está como código en [`infra/aws/cloudbanking-infra.yaml`](infra/aws/cloudbanking-infra.yaml)
+(CloudFormation). Desde **AWS CloudShell**:
+
+```bash
+git clone https://github.com/Sergio-R5/cloud-banking-lab.git && cd cloud-banking-lab
+bash infra/aws/desplegar.sh          # secretos en SSM + stack + espera a que la API responda (~10 min)
+BASE_URL=http://<UrlApi> ADMIN_TOKEN=$(aws ssm get-parameter --name /cloud-banking/admin-token \
+  --with-decryption --query Parameter.Value --output text) bash scripts/demo.sh
+bash infra/aws/eliminar.sh           # borra todo lo facturable al terminar
+```
+
+Crea: VPC propia con subred pública/privada, Security Group **solo HTTP 80 (sin SSH)**, EC2 `t3.small` con IMDSv2 y
+disco cifrado, rol IAM de **mínimo privilegio**, SQS + DLQ cifradas, bucket S3 privado de evidencias (solo TLS),
+CloudWatch Logs con retención de 7 días. Los secretos viven en SSM Parameter Store (SecureString).
+Detalle de los controles y cómo demostrarlos: **[docs/SEGURIDAD.md](docs/SEGURIDAD.md)**.
 
 ## Seguridad
 - Sin secretos en el código ni en el repositorio (`.env` está en `.gitignore`; en AWS se usa SSM Parameter Store).
