@@ -1,0 +1,296 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Cloud Banking Lab (UTEM) - Infraestructura AWS: VPC, Security Group, rol IAM de minimo
+  privilegio, Amazon SQS (+DLQ), S3 de evidencias, CloudWatch Logs y una EC2 con Docker.
+
+Parameters:
+  NombreProyecto:
+    Type: String
+    Default: cloud-banking
+    AllowedPattern: "[a-z0-9-]+"
+    Description: Prefijo de recursos y de los parametros de SSM (/<proyecto>/...)
+  TipoInstancia:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium]
+    Description: t3.small (2 GB) alcanza para PostgreSQL + 3 JVM
+  CidrPermitidoHttp:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: Origenes que pueden llamar al gateway (puerto 80). Restringir a la IP del equipo si se desea.
+  UrlRepositorio:
+    Type: String
+    Default: https://github.com/Sergio-R5/cloud-banking-lab.git
+  RamaRepositorio:
+    Type: String
+    Default: main
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  # ------------------------------------------------------------------ Red
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.20.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-vpc"}]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-igw"}]
+
+  VpcGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  SubredPublica:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-publica-a"}]
+
+  # Reservada para una base de datos administrada (RDS) sin acceso a Internet. Sin costo.
+  SubredPrivada:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.20.2.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-privada-a"}]
+
+  TablaRutasPublica:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-rutas-publicas"}]
+
+  RutaInternet:
+    Type: AWS::EC2::Route
+    DependsOn: VpcGateway
+    Properties:
+      RouteTableId: !Ref TablaRutasPublica
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  AsociacionSubredPublica:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref SubredPublica
+      RouteTableId: !Ref TablaRutasPublica
+
+  # Solo HTTP 80 hacia el gateway. SIN puerto 22: la administracion es por Session Manager.
+  # PostgreSQL y los microservicios no se exponen (solo red interna de Docker).
+  SgAplicacion:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Cloud Banking - solo HTTP 80 al gateway, sin SSH
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: !Ref CidrPermitidoHttp
+          Description: Gateway (punto de entrada unico)
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS saliente (SQS, SSM, CloudWatch, S3, GitHub, Docker Hub)
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP saliente (repositorios de paquetes del sistema)
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-sg-app"}]
+
+  # ------------------------------------------------------------------ Mensajeria
+  ColaDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: transferencias-eventos-dlq
+      SqsManagedSseEnabled: true
+      MessageRetentionPeriod: 1209600
+
+  Cola:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: transferencias-eventos
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 30
+      MessageRetentionPeriod: 345600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ColaDlq.Arn
+        maxReceiveCount: 5
+
+  # ------------------------------------------------------------------ Evidencias y logs
+  BucketEvidencias:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-evidencias"}]
+
+  PoliticaBucketSoloTls:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BucketEvidencias
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenegarSinTLS
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt BucketEvidencias.Arn
+              - !Sub "${BucketEvidencias.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  GrupoLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: !Sub "/${NombreProyecto}/app"
+      RetentionInDays: 7
+
+  # ------------------------------------------------------------------ IAM (minimo privilegio)
+  RolEc2:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${NombreProyecto}-ec2-rol"
+      Description: Cloud Banking - rol de la EC2 con permisos acotados a los recursos del proyecto
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore   # Session Manager (sin SSH)
+      Policies:
+        - PolicyName: CloudBankingMinimoPrivilegio
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: UsarSoloLaColaDelProyecto
+                Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:ChangeMessageVisibility
+                  - sqs:GetQueueUrl
+                  - sqs:GetQueueAttributes
+                Resource: !GetAtt Cola.Arn
+              - Sid: LeerSoloSecretosDelProyecto
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${NombreProyecto}/*"
+              - Sid: EscribirLogsDelProyecto
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - logs:DescribeLogStreams
+                Resource: !GetAtt GrupoLogs.Arn
+              - Sid: GuardarEvidencias
+                Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:GetObject
+                Resource: !Sub "${BucketEvidencias.Arn}/*"
+              - Sid: ListarBucketEvidencias
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt BucketEvidencias.Arn
+
+  PerfilInstancia:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: !Sub "${NombreProyecto}-ec2-perfil"
+      Roles: [!Ref RolEc2]
+
+  # ------------------------------------------------------------------ EC2
+  PlantillaLanzamiento:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        MetadataOptions:
+          HttpTokens: required          # IMDSv2 obligatorio
+          HttpPutResponseHopLimit: 2    # permite que los contenedores obtengan las credenciales del rol
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeSize: 20
+              VolumeType: gp3
+              Encrypted: true
+              DeleteOnTermination: true
+
+  Instancia:
+    Type: AWS::EC2::Instance
+    DependsOn: RutaInternet
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref TipoInstancia
+      IamInstanceProfile: !Ref PerfilInstancia
+      SubnetId: !Ref SubredPublica
+      SecurityGroupIds: [!Ref SgAplicacion]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref PlantillaLanzamiento
+        Version: !GetAtt PlantillaLanzamiento.LatestVersionNumber
+      Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-app"}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          exec > /var/log/cloud-banking-arranque.log 2>&1
+          dnf install -y git docker
+          systemctl enable --now docker
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -fsSL https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
+          curl -fsSL https://github.com/docker/buildx/releases/download/v0.19.3/buildx-v0.19.3.linux-amd64 -o /usr/local/lib/docker/cli-plugins/docker-buildx
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose /usr/local/lib/docker/cli-plugins/docker-buildx
+          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          git clone --depth 1 --branch ${RamaRepositorio} ${UrlRepositorio} /opt/cloud-banking-lab
+          bash /opt/cloud-banking-lab/infra/aws/arranque-ec2.sh ${NombreProyecto} ${AWS::Region} ${GrupoLogs} ${Cola.QueueName}
+          echo "ARRANQUE COMPLETO"
+
+Outputs:
+  UrlApi:
+    Description: URL del gateway (punto de entrada unico)
+    Value: !Sub "http://${Instancia.PublicDnsName}"
+  InstanciaId:
+    Value: !Ref Instancia
+  ColaUrl:
+    Value: !Ref Cola
+  BucketEvidencias:
+    Value: !Ref BucketEvidencias
+  GrupoLogs:
+    Value: !Ref GrupoLogs
+  RolEc2:
+    Value: !Ref RolEc2

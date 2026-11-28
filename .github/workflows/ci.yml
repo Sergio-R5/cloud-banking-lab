@@ -20,6 +20,23 @@ jobs:
       - name: mvn verify
         run: mvn -B verify
 
+  infra:
+    name: Validar infraestructura AWS
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: cfn-lint (plantilla CloudFormation)
+        run: |
+          pip install --quiet cfn-lint
+          cfn-lint infra/aws/cloudbanking-infra.yaml
+      - name: Validar override de docker compose para AWS
+        run: |
+          printf 'POSTGRES_ADMIN_PASSWORD=x\nCUENTAS_DB_PASSWORD=x\nTRANSFERENCIAS_DB_PASSWORD=x\nADMIN_TOKEN=x\nAWS_REGION=us-east-1\nSQS_COLA=transferencias-eventos\nLOG_GROUP=/cloud-banking/app\n' > .env
+          docker compose -f docker-compose.yml -f docker-compose.aws.yml config --services
+          docker compose -f docker-compose.yml -f docker-compose.aws.yml config | grep -q "awslogs"
+      - name: shellcheck de los scripts
+        run: shellcheck -S error infra/aws/*.sh scripts/*.sh db/init/*.sh
+
   e2e:
     name: Demo end-to-end (docker compose)
     runs-on: ubuntu-latest
