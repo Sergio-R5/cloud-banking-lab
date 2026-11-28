@@ -28,7 +28,8 @@
     <java.version>11</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <spring-cloud.version>2021.0.9</spring-cloud.version>
-    <resilience4j.version>1.7.1</resilience4j.version>
+    <!-- Debe coincidir con la version que fija spring-cloud-dependencies 2021.0.x (1.7.0) -->
+    <resilience4j.version>1.7.0</resilience4j.version>
     <aws.sdk.version>2.25.70</aws.sdk.version>
   </properties>
 
