@@ -1,0 +1,24 @@
+# Secretos y configuracion local
+.env
+*.pem
+*.key
+
+# Build
+target/
+*.class
+*.jar
+!**/.mvn/wrapper/*.jar
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# SO / logs
+.DS_Store
+Thumbs.db
+*.log
+evidencias/

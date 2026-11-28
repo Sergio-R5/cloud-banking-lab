@@ -1,0 +1,100 @@
+server:
+  port: ${PORT:8082}
+
+spring:
+  application:
+    name: transferencias-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/banking}
+    username: ${DB_USER:transferencias_app}
+    password: ${DB_PASSWORD:}
+    hikari:
+      schema: transferencias
+      maximum-pool-size: 8
+  flyway:
+    schemas: transferencias
+    default-schema: transferencias
+  jackson:
+    default-property-inclusion: non_null
+  task:
+    scheduling:
+      pool:
+        size: 2   # publicador del outbox y job de recuperacion corren en paralelo
+
+app:
+  cuentas:
+    url: ${CUENTAS_URL:http://localhost:8081}
+    # Timeout: tiempo maximo de espera por respuesta de cuentas-service
+    timeout-conexion-ms: ${CUENTAS_TIMEOUT_CONEXION_MS:1000}
+    timeout-lectura-ms: ${CUENTAS_TIMEOUT_LECTURA_MS:2000}
+  sqs:
+    habilitado: ${SQS_HABILITADO:true}
+    cola: ${SQS_COLA:transferencias-eventos}
+    region: ${AWS_REGION:us-east-1}
+    endpoint: ${SQS_ENDPOINT:}
+  recuperacion:
+    # Transferencias "colgadas" (DEBITADA / EN_REVISION) con mas de N segundos sin cambios se reanudan
+    antiguedad-segundos: ${RECUPERACION_ANTIGUEDAD_S:20}
+    intervalo-ms: ${RECUPERACION_INTERVALO_MS:10000}
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      cuentas:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        record-exceptions:
+          - cl.utem.cloudbanking.transferencias.cliente.ErrorTecnicoException
+        ignore-exceptions:
+          - cl.utem.cloudbanking.transferencias.cliente.ErrorNegocioException
+      # Circuito dedicado a la llamada de CREDITO (la que se hace fallar en la demo):
+      # con 4+ llamadas y >= 50% de fallas se ABRE; tras 15 s pasa a HALF_OPEN y prueba 2 llamadas.
+      cuentasCreditos:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 6
+        minimum-number-of-calls: 4
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        record-exceptions:
+          - cl.utem.cloudbanking.transferencias.cliente.ErrorTecnicoException
+        ignore-exceptions:
+          - cl.utem.cloudbanking.transferencias.cliente.ErrorNegocioException
+  retry:
+    instances:
+      cuentas:
+        # Solo se reintentan errores tecnicos (timeout, 5xx). Es seguro porque TODAS las
+        # operaciones de dinero son idempotentes por transferenciaId.
+        max-attempts: 3
+        wait-duration: 300ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - cl.utem.cloudbanking.transferencias.cliente.ErrorTecnicoException
+        ignore-exceptions:
+          - cl.utem.cloudbanking.transferencias.cliente.ErrorNegocioException
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents,retryevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [transferencias] [cid=%X{cid:-}] %logger{20} - %msg%n"

@@ -1,0 +1,46 @@
+server:
+  port: ${PORT:8080}
+
+app:
+  # Token para las rutas /admin/** (demo de fallas, outbox, estado del circuit breaker).
+  # Se define por variable de entorno; NUNCA se escribe en el codigo.
+  admin-token: ${ADMIN_TOKEN:}
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      routes:
+        - id: cuentas
+          uri: ${CUENTAS_URL:http://localhost:8081}
+          predicates:
+            - Path=/cuentas/**,/notificaciones/**
+        - id: transferencias
+          uri: ${TRANSFERENCIAS_URL:http://localhost:8082}
+          predicates:
+            - Path=/transferencias/**
+        - id: admin-fallas
+          uri: ${CUENTAS_URL:http://localhost:8081}
+          predicates:
+            - Path=/admin/fallas
+        - id: admin-transferencias
+          uri: ${TRANSFERENCIAS_URL:http://localhost:8082}
+          predicates:
+            - Path=/admin/outbox/**,/admin/circuit-breakers/**
+        - id: admin-actuator-transferencias
+          uri: ${TRANSFERENCIAS_URL:http://localhost:8082}
+          predicates:
+            - Path=/admin/actuator/**
+          filters:
+            - RewritePath=/admin/actuator/(?<resto>.*), /actuator/$\{resto}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [gateway] %logger{20} - %msg%n"

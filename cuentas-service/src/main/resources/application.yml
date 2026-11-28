@@ -1,0 +1,39 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  application:
+    name: cuentas-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/banking}
+    username: ${DB_USER:cuentas_app}
+    password: ${DB_PASSWORD:}
+    hikari:
+      schema: cuentas
+      maximum-pool-size: 5
+  flyway:
+    schemas: cuentas
+    default-schema: cuentas
+  jackson:
+    default-property-inclusion: non_null
+
+app:
+  sqs:
+    habilitado: ${SQS_HABILITADO:true}
+    cola: ${SQS_COLA:transferencias-eventos}
+    region: ${AWS_REGION:us-east-1}
+    # Solo para desarrollo local con ElasticMQ; en AWS se deja vacio y se usa el rol IAM de la EC2
+    endpoint: ${SQS_ENDPOINT:}
+  fallas:
+    # Permite simular fallas en los creditos para la demo (desactivar en un ambiente real)
+    habilitadas: ${FALLAS_HABILITADAS:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [cuentas] [cid=%X{cid:-}] %logger{20} - %msg%n"

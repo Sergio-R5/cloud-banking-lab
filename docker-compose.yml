@@ -1,0 +1,79 @@
+# Entorno completo en local: docker compose up --build
+# Solo el gateway (puerto 8080) queda expuesto; los servicios y la base de datos son internos.
+name: cloud-banking-lab
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: banking
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Defina POSTGRES_ADMIN_PASSWORD en .env (copie .env.example)}
+      CUENTAS_DB_PASSWORD: ${CUENTAS_DB_PASSWORD:?Defina CUENTAS_DB_PASSWORD en .env}
+      TRANSFERENCIAS_DB_PASSWORD: ${TRANSFERENCIAS_DB_PASSWORD:?Defina TRANSFERENCIAS_DB_PASSWORD en .env}
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d banking"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Emulador de Amazon SQS para desarrollo local. En AWS se usa SQS real.
+  sqs:
+    image: softwaremill/elasticmq-native:1.6.11
+    volumes:
+      - ./infra/elasticmq/elasticmq.conf:/opt/elasticmq.conf:ro
+
+  cuentas:
+    build:
+      context: .
+      args:
+        MODULO: cuentas-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/banking
+      DB_USER: cuentas_app
+      DB_PASSWORD: ${CUENTAS_DB_PASSWORD}
+      SQS_ENDPOINT: http://sqs:9324
+      FALLAS_HABILITADAS: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sqs:
+        condition: service_started
+
+  transferencias:
+    build:
+      context: .
+      args:
+        MODULO: transferencias-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/banking
+      DB_USER: transferencias_app
+      DB_PASSWORD: ${TRANSFERENCIAS_DB_PASSWORD}
+      CUENTAS_URL: http://cuentas:8081
+      SQS_ENDPOINT: http://sqs:9324
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sqs:
+        condition: service_started
+
+  gateway:
+    build:
+      context: .
+      args:
+        MODULO: gateway
+    environment:
+      CUENTAS_URL: http://cuentas:8081
+      TRANSFERENCIAS_URL: http://transferencias:8082
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Defina ADMIN_TOKEN en .env}
+    ports:
+      - "8080:8080"
+    depends_on:
+      - cuentas
+      - transferencias
+
+volumes:
+  pgdata:
