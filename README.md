@@ -12,7 +12,7 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 | Integrante | Rol | Responsabilidad principal |
 |---|---|---|
 | _(por definir)_ | Project Manager | Planificación, tablero (issues), riesgos, integración, informe |
-| _(por definir)_ | Backend Developer | Endpoints, Saga, Circuit Breaker / Retry, pruebas funcionales |
+| Maximiliano Rubio ([@Maxghos](https://github.com/Maxghos)) | Backend Developer | Endpoints, Saga, Circuit Breaker / Retry, pruebas funcionales |
 | Sergio Rubio ([@Sergio-R5](https://github.com/Sergio-R5)) | Cloud Security Engineer | VPC, Security Groups, IAM mínimo privilegio, secretos (SSM), logs |
 | _(por definir)_ | Database Engineer | Modelo de datos, transacciones, idempotencia, outbox, respaldos |
 
