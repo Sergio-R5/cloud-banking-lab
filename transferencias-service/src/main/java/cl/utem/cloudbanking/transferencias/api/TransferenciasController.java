@@ -36,11 +36,17 @@ public class TransferenciasController {
     }
 
     public static class CrearTransferenciaRequest {
-        @NotNull @Positive
+        @NotNull(message = "es obligatoria")
+        @Positive(message = "debe ser un identificador positivo")
         public Long cuentaOrigen;
-        @NotNull @Positive
+
+        @NotNull(message = "es obligatoria")
+        @Positive(message = "debe ser un identificador positivo")
         public Long cuentaDestino;
-        @NotNull @DecimalMin(value = "0.01", message = "debe ser un monto positivo") @Digits(integer = 13, fraction = 2)
+
+        @NotNull(message = "es obligatorio")
+        @DecimalMin(value = "0.01", message = "debe ser un monto positivo")
+        @Digits(integer = 13, fraction = 2, message = "debe tener maximo 13 enteros y 2 decimales")
         public BigDecimal monto;
     }
 
