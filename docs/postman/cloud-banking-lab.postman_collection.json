@@ -1,0 +1,1179 @@
+{
+  "info": {
+    "_postman_id": "a7f3c910-5b8e-4e92-9d41-8c2f6e1b4a09",
+    "name": "Cloud Banking Lab",
+    "description": "Coleccion Postman con todos los escenarios funcionales, de idempotencia, compensacion Saga, inyeccion de fallas (LENTO y ERROR), Circuit Breaker, Outbox y notificaciones.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cuentaA",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cuentaB",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cuentaC",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "txExitosaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "txExitosaKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "txCompensadaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "outboxEventId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Cuentas (crear, saldo, movimientos)",
+      "item": [
+        {
+          "name": "1.1 Crear Cuenta A (100.000)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.id).to.exist;",
+                  "pm.collectionVariables.set('cuentaA', String(json.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titular\": \"Cuenta Demo A\",\n  \"saldoInicial\": 100000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas"]
+            }
+          }
+        },
+        {
+          "name": "1.2 Crear Cuenta B (5.000)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.id).to.exist;",
+                  "pm.collectionVariables.set('cuentaB', String(json.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titular\": \"Cuenta Demo B\",\n  \"saldoInicial\": 5000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas"]
+            }
+          }
+        },
+        {
+          "name": "1.3 Crear Cuenta C (0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.id).to.exist;",
+                  "pm.collectionVariables.set('cuentaC', String(json.id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titular\": \"Cuenta Demo C\",\n  \"saldoInicial\": 0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas"]
+            }
+          }
+        },
+        {
+          "name": "1.4 Consultar Cuenta A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{cuentaA}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas", "{{cuentaA}}"]
+            }
+          }
+        },
+        {
+          "name": "1.5 Consultar saldo Cuenta A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Saldo inicial es 100000', () => {",
+                  "  pm.expect(Number(pm.response.json().saldo)).to.eql(100000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{cuentaA}}/saldo",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas", "{{cuentaA}}", "saldo"]
+            }
+          }
+        },
+        {
+          "name": "1.6 Consultar movimientos Cuenta A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{cuentaA}}/movimientos",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas", "{{cuentaA}}", "movimientos"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Transferencias (exitosa, fondos insuficientes, duplicado, conflicto 409)",
+      "item": [
+        {
+          "name": "2.1 Transferencia exitosa (A -> B por 30.000)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Estado COMPLETADA', () => pm.expect(json.estado).to.eql('COMPLETADA'));",
+                  "pm.collectionVariables.set('txExitosaId', json.id);",
+                  "pm.collectionVariables.set('txExitosaKey', json.idempotencyKey);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaB}},\n  \"monto\": 30000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "2.2 Fondos insuficientes (B -> A por 999.999)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                  "const json = pm.response.json();",
+                  "pm.test('RECHAZADA por FONDOS_INSUFICIENTES', () => {",
+                  "  pm.expect(json.estado).to.eql('RECHAZADA');",
+                  "  pm.expect(json.codigoMotivo).to.eql('FONDOS_INSUFICIENTES');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaB}},\n  \"cuentaDestino\": {{cuentaA}},\n  \"monto\": 999999\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "2.3 Duplicado idempotente (misma Idempotency-Key y mismo body)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created (respuesta repetida)', () => pm.response.to.have.status(201));",
+                  "pm.test('Header Idempotent-Replayed = true', () => {",
+                  "  pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true');",
+                  "});",
+                  "pm.test('Devuelve el mismo id de transferencia sin mover saldo', () => {",
+                  "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('txExitosaId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{txExitosaKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaB}},\n  \"monto\": 30000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "2.4 Conflicto 409 (misma Idempotency-Key con monto distinto)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409 Conflict', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{txExitosaKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaB}},\n  \"monto\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "2.5 Consultar detalle de transferencia exitosa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Coincide ID', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('txExitosaId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/{{txExitosaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias", "{{txExitosaId}}"]
+            }
+          }
+        },
+        {
+          "name": "2.6 Listar transferencias por cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias?cuentaId={{cuentaA}}&limite=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"],
+              "query": [
+                {
+                  "key": "cuentaId",
+                  "value": "{{cuentaA}}"
+                },
+                {
+                  "key": "limite",
+                  "value": "20"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Compensacion (cuenta bloqueada)",
+      "item": [
+        {
+          "name": "3.1 Bloquear Cuenta C",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"BLOQUEADA\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{cuentaC}}/estado",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas", "{{cuentaC}}", "estado"]
+            }
+          }
+        },
+        {
+          "name": "3.2 Transferencia a cuenta bloqueada (A -> C, se compensa)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Estado COMPENSADA por CUENTA_BLOQUEADA', () => {",
+                  "  pm.expect(json.estado).to.eql('COMPENSADA');",
+                  "  pm.expect(json.codigoMotivo).to.eql('CUENTA_BLOQUEADA');",
+                  "});",
+                  "pm.collectionVariables.set('txCompensadaId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaC}},\n  \"monto\": 1000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "3.3 Consultar historial de la Saga compensada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Contiene transicion a COMPENSADA', () => {",
+                  "  pm.expect(pm.response.text()).to.include('COMPENSADA');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/{{txCompensadaId}}/historial",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias", "{{txCompensadaId}}", "historial"]
+            }
+          }
+        },
+        {
+          "name": "3.4 Verificar movimientos Cuenta A (DEBITO + REVERSO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye DEBITO y REVERSO', () => {",
+                  "  const text = pm.response.text();",
+                  "  pm.expect(text).to.include('DEBITO');",
+                  "  pm.expect(text).to.include('REVERSO');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{cuentaA}}/movimientos",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas", "{{cuentaA}}", "movimientos"]
+            }
+          }
+        },
+        {
+          "name": "3.5 Reactivar Cuenta C",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"ACTIVA\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{cuentaC}}/estado",
+              "host": ["{{baseUrl}}"],
+              "path": ["cuentas", "{{cuentaC}}", "estado"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Fallas (LENTO y ERROR) y Circuit Breaker",
+      "item": [
+        {
+          "name": "4.1 Resetear Circuit Breaker cuentasCreditos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/circuit-breakers/cuentasCreditos/reset",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "circuit-breakers", "cuentasCreditos", "reset"]
+            }
+          }
+        },
+        {
+          "name": "4.2 Estado del Circuit Breaker (CLOSED)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('cuentasCreditos esta CLOSED', () => {",
+                  "  const cb = pm.response.json().find(c => c.nombre === 'cuentasCreditos');",
+                  "  pm.expect(cb.estado).to.eql('CLOSED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/circuit-breakers",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "circuit-breakers"]
+            }
+          }
+        },
+        {
+          "name": "4.3 Activar falla LENTO (4000 ms)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Modo LENTO activo', () => pm.expect(pm.response.json().modo).to.eql('LENTO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"LENTO\",\n  \"demoraMs\": 4000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/fallas",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "fallas"]
+            }
+          }
+        },
+        {
+          "name": "4.4 Consultar configuracion actual de fallas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/fallas",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "fallas"]
+            }
+          }
+        },
+        {
+          "name": "4.5 Transferencia en modo LENTO (timeout ambiguo -> verifica -> COMPLETADA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Confirmada tras verificar', () => {",
+                  "  pm.expect(json.estado).to.eql('COMPLETADA');",
+                  "  pm.expect(json.codigoMotivo).to.eql('CONFIRMADA_TRAS_VERIFICAR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaB}},\n  \"monto\": 2000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "4.6 Desactivar falla LENTO (modo NINGUNA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"NINGUNA\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/fallas",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "fallas"]
+            }
+          }
+        },
+        {
+          "name": "4.7 Resetear Circuit Breaker antes de probar ERROR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/circuit-breakers/cuentasCreditos/reset",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "circuit-breakers", "cuentasCreditos", "reset"]
+            }
+          }
+        },
+        {
+          "name": "4.8 Activar falla ERROR (HTTP 503 en creditos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Modo ERROR activo', () => pm.expect(pm.response.json().modo).to.eql('ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"ERROR\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/fallas",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "fallas"]
+            }
+          }
+        },
+        {
+          "name": "4.9 Transferencia 1 en ERROR (3 reintentos -> COMPENSADA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado COMPENSADA', () => pm.expect(pm.response.json().estado).to.eql('COMPENSADA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaB}},\n  \"monto\": 100\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "4.10 Transferencia 2 en ERROR (abre el Circuit Breaker -> COMPENSADA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado COMPENSADA', () => pm.expect(pm.response.json().estado).to.eql('COMPENSADA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cuentaOrigen\": {{cuentaA}},\n  \"cuentaDestino\": {{cuentaB}},\n  \"monto\": 100\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": ["{{baseUrl}}"],
+              "path": ["transferencias"]
+            }
+          }
+        },
+        {
+          "name": "4.11 Estado del Circuit Breaker (OPEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('cuentasCreditos esta OPEN', () => {",
+                  "  const cb = pm.response.json().find(c => c.nombre === 'cuentasCreditos');",
+                  "  pm.expect(cb.estado).to.eql('OPEN');",
+                  "  pm.expect(cb.llamadasRechazadas).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/circuit-breakers",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "circuit-breakers"]
+            }
+          }
+        },
+        {
+          "name": "4.12 Restaurar fallas (modo NINGUNA)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Modo NINGUNA activo', () => pm.expect(pm.response.json().modo).to.eql('NINGUNA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"modo\": \"NINGUNA\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admin/fallas",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "fallas"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Notificaciones y Outbox",
+      "item": [
+        {
+          "name": "5.1 Consultar Outbox por transferenciaId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const res = pm.response.json();",
+                  "const item = Array.isArray(res) ? res[0] : res;",
+                  "pm.test('Existe evento en outbox', () => pm.expect(item && item.id).to.exist);",
+                  "if (item && item.id) {",
+                  "  pm.collectionVariables.set('outboxEventId', String(item.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/outbox?transferenciaId={{txExitosaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "outbox"],
+              "query": [
+                {
+                  "key": "transferenciaId",
+                  "value": "{{txExitosaId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.2 Consultar notificaciones consumidas desde SQS",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Llego evento TransferenciaCompletada', () => {",
+                  "  pm.expect(pm.response.text()).to.include('TransferenciaCompletada');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones?transferenciaId={{txExitosaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["notificaciones"],
+              "query": [
+                {
+                  "key": "transferenciaId",
+                  "value": "{{txExitosaId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5.3 Republicar evento desde Outbox (simular duplicado SQS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.expect(pm.response.code).to.be.oneOf([200, 202, 204]));",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/outbox/{{outboxEventId}}/republicar",
+              "host": ["{{baseUrl}}"],
+              "path": ["admin", "outbox", "{{outboxEventId}}", "republicar"]
+            }
+          }
+        },
+        {
+          "name": "5.4 Verificar idempotencia en notificaciones (duplicado ignorado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Solo existe 1 notificacion tras republicar', () => {",
+                  "  const matches = pm.response.text().match(/\"event_id\"/g) || [];",
+                  "  pm.expect(matches.length).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notificaciones?transferenciaId={{txExitosaId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["notificaciones"],
+              "query": [
+                {
+                  "key": "transferenciaId",
+                  "value": "{{txExitosaId}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
