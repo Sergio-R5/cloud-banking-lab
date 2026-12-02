@@ -70,11 +70,28 @@ transferencias-1  | 17:43:17.154 INFO  [transferencias] [cid=3c70fa2b-80f9-495b-
 transferencias-1  | 17:43:17.161 WARN  [transferencias] [cid=3c70fa2b-80f9-495b-bbbe-118b5c3b9e0c] c.u.c.t.c.CuentasCliente - <- cuentas-service error 503 al acreditar
 ```
 
-### 3.2 Ciclo de estados del Circuit Breaker (GET /admin/circuit-breakers)
-Estado inicial (CLOSED):
+![Activación de falla simulada](evidencias/02-1-falla-simulada-1.png)
 
-Apertura tras inyección de fallas 503 (OPEN):
+![Primera transferencia compensada tras 3 reintentos](evidencias/02-2-falla-simulada-2.png)
 
-Transición automática tras 15 s (HALF_OPEN):
+![Segunda transferencia rechazada por apertura del circuito](evidencias/02-3-falla-simulada-3.png)
 
-Recuperación tras 2 transferencias exitosas (CLOSED):
+![Logs de reintentos y apertura del Circuit Breaker](evidencias/02-4-logs-reintentos.png)
+
+### 3.2 Ciclo de estados del Circuit Breaker (`GET /admin/circuit-breakers`)
+
+1. **Estado inicial (`CLOSED`):**
+
+![CB Closed](evidencias/01-cb-closed.png)
+
+2. **Apertura tras inyección de fallas `503` (`OPEN`):**
+
+![CB Open](evidencias/03-cb-open.png)
+
+3. **Transición automática tras 15 s (`HALF_OPEN`):**
+
+![CB Half Open](evidencias/04-cb-half-open.png)
+
+4. **Recuperación tras 2 transferencias exitosas (`CLOSED`):**
+
+![CB Closed recuperado](evidencias/05-cb-closed-recuperado.png)
