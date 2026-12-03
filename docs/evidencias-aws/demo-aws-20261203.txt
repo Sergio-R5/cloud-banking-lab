@@ -1,0 +1,141 @@
+Demo end-to-end (scripts/demo.sh) ejecutada CONTRA AWS desde CloudShell - 2026-12-03 05:27 UTC
+Destino: gateway en la EC2 (http://<ec2-publica>), con Amazon SQS real, logs en CloudWatch y secretos en SSM.
+EXTRACTO: se conservan encabezados, peticiones, respuestas clave y TODAS las verificaciones. Las lineas
+omitidas se marcan con "[...]". El log completo esta en el bucket S3 privado de evidencias (evidencias-repo/).
+Resultado: 48 verificaciones OK, 0 fallos.
+
+== 0. Esperando que el sistema este listo en http://<ec2-publica>
+OK - gateway, cuentas-service y transferencias-service responden
+
+== 1. Crear cuentas de prueba (titulares y montos ficticios)
+> POST /cuentas {"titular":"Cuenta Demo A","saldoInicial":100000}
+< HTTP 201 {"id":4,"titular":"Cuenta Demo A","saldo":100000.00,"estado":"ACTIVA",...}
+OK - HTTP 201
+> POST /cuentas {"titular":"Cuenta Demo B","saldoInicial":5000}
+OK - HTTP 201
+> POST /cuentas {"titular":"Cuenta Demo C","saldoInicial":0}
+OK - HTTP 201
+Cuentas creadas: A=4 B=5 C=6
+
+== 2. Saldos ANTES
+< HTTP 200 {"cuentaId":4,"saldo":100000.00,"moneda":"CLP","estado":"ACTIVA"}
+< HTTP 200 {"cuentaId":5,"saldo":5000.00,"moneda":"CLP","estado":"ACTIVA"}
+
+== 3. Validaciones (errores HTTP comprensibles)
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":5,"monto":-50}
+< HTTP 400 {"error":"VALIDACION","mensaje":"monto: debe ser un monto positivo","ruta":"/transferencias","correlationId":"demo-1796275651-1006",...}
+OK - HTTP 400
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":4,"monto":10}
+< HTTP 400 {"error":"MISMA_CUENTA","mensaje":"La cuenta origen y destino deben ser distintas",...}
+OK - HTTP 400
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":5,"monto":10}   (sin Idempotency-Key)
+< HTTP 400 {"error":"IDEMPOTENCY_KEY_REQUERIDA",...}
+OK - HTTP 400
+OK - error = IDEMPOTENCY_KEY_REQUERIDA
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":999999999,"monto":10}
+< HTTP 404 {...,"estado":"RECHAZADA","codigoMotivo":"CUENTA_NO_EXISTE","motivo":"No existe la cuenta 999999999",...}
+OK - HTTP 404
+OK - codigoMotivo = CUENTA_NO_EXISTE
+
+== 4. Transferencia EXITOSA: A -> B por 30.000
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":5,"monto":30000}
+< HTTP 201 {"id":"54245584-5684-443c-980d-fe91201a8aa3",...,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 5",...}
+OK - HTTP 201
+OK - estado = COMPLETADA
+Saldos DESPUES:
+OK - saldo cuenta 4 = 70000.00
+OK - saldo cuenta 5 = 35000.00
+
+== 5. Transferencia RECHAZADA por fondos insuficientes: B -> A por 999.999
+< HTTP 422 {...,"estado":"RECHAZADA","codigoMotivo":"FONDOS_INSUFICIENTES","motivo":"Saldo insuficiente en la cuenta 5 (disponible 35000.00, solicitado 999999)",...}
+OK - HTTP 422
+OK - estado = RECHAZADA
+OK - codigoMotivo = FONDOS_INSUFICIENTES
+OK - saldo cuenta 5 = 35000.00
+
+== 6. DUPLICADO idempotente: se reenvia la transferencia del paso 4 con la MISMA Idempotency-Key
+< HTTP 201 {"id":"54245584-5684-443c-980d-fe91201a8aa3",...,"estado":"COMPLETADA",...}
+OK - HTTP 201
+OK - misma transferencia 54245584-5684-443c-980d-fe91201a8aa3 devuelta (Idempotent-Replayed: true), sin mover dinero
+OK - saldo cuenta 4 = 70000.00
+Misma key con OTRO monto -> conflicto:
+< HTTP 409 {"error":"CONFLICTO_IDEMPOTENCIA","mensaje":"La Idempotency-Key ya se uso con datos distintos (transferencia 54245584-...)",...}
+OK - HTTP 409
+
+== 7. Falla DEFINITIVA en el credito -> COMPENSACION (cuenta destino C bloqueada)
+> PUT /cuentas/6/estado {"estado":"BLOQUEADA"}
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":6,"monto":1000}
+< HTTP 200 {"id":"f413533a-12f9-45cd-86d3-684c38d46203",...,"estado":"COMPENSADA","codigoMotivo":"CUENTA_BLOQUEADA","motivo":"Debito revertido en cuenta 4. Causa: La cuenta destino 6 esta bloqueada",...}
+OK - HTTP 200
+OK - estado = COMPENSADA
+OK - codigoMotivo = CUENTA_BLOQUEADA
+OK - saldo cuenta 4 = 70000.00
+OK - saldo cuenta 6 = 0.00
+Historial de la Saga compensada:
+< HTTP 200 [PENDIENTE "Transferencia recibida" -> DEBITADA "Debito aplicado en cuenta 4" -> COMPENSADA "Debito revertido en cuenta 4. Causa: La cuenta destino 6 esta bloqueada"]
+Movimientos de la cuenta A (DEBITO + REVERSO de la misma transferencia):
+< HTTP 200 [{"tipo":"REVERSO","monto":1000.00,"saldoResultante":70000.00,...},{"tipo":"DEBITO","monto":1000.00,"saldoResultante":69000.00,...},[...]]
+
+== 8. TIMEOUT AMBIGUO -> se VERIFICA antes de compensar (credito lento 4 s, timeout 2 s, 3 reintentos)
+> POST /admin/fallas {"modo":"LENTO","demoraMs":4000}
+> POST /transferencias {"cuentaOrigen":4,"cuentaDestino":5,"monto":2000}
+< HTTP 201 {...,"estado":"COMPLETADA","codigoMotivo":"CONFIRMADA_TRAS_VERIFICAR","motivo":"El credito si se aplico (verificado despues del timeout); no se compensa",...}
+OK - HTTP 201
+OK - estado = COMPLETADA
+OK - codigoMotivo = CONFIRMADA_TRAS_VERIFICAR
+OK - saldo cuenta 4 = 68000.00
+OK - saldo cuenta 5 = 37000.00
+
+== 9. FALLA DE SERVICIO + CIRCUIT BREAKER (creditos responden 503)
+> POST /admin/fallas {"modo":"ERROR"}
+9a. Primera transferencia: 3 intentos fallidos (retry) -> verificacion -> compensacion
+< HTTP 200 {...,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 4. Causa: El credito no se aplico tras los reintentos: cuentas-service respondio 503 al acreditar",...}
+OK - estado = COMPENSADA
+9b. Segunda transferencia: el circuito se ABRE
+< HTTP 200 {...,"estado":"COMPENSADA",...,"motivo":"... CircuitBreaker 'cuentasCreditos' is OPEN and does not permit further calls",...}
+OK - estado = COMPENSADA
+> GET /admin/circuit-breakers
+< HTTP 200 [{"nombre":"cuentas","estado":"CLOSED",...},{"nombre":"cuentasCreditos","estado":"OPEN","tasaFallas":100.0,"llamadasFallidas":4,"llamadasExitosas":0,"llamadasRechazadas":1}]
+OK - Circuit Breaker cuentasCreditos ABIERTO
+9c. Con el circuito abierto la llamada falla RAPIDO (no espera timeouts) y se compensa
+OK - estado = COMPENSADA
+duracion: 0 s
+OK - saldo cuenta 4 = 68000.00
+9d. Se restablece el servicio y se espera la recuperacion del circuito (OPEN -> HALF_OPEN -> CLOSED)
+> POST /admin/fallas {"modo":"NINGUNA"}
+estado del circuito tras la espera: HALF_OPEN
+< HTTP 201 {...,"monto":500,"estado":"COMPLETADA",...}
+OK - HTTP 201
+OK - estado = COMPLETADA
+< HTTP 201 {...,"monto":500,"estado":"COMPLETADA",...}
+OK - HTTP 201
+OK - estado = COMPLETADA
+OK - Circuit Breaker CERRADO nuevamente
+OK - saldo cuenta 4 = 67000.00
+OK - saldo cuenta 5 = 38000.00
+
+== 10. MENSAJERIA: evento publicado via Outbox en Amazon SQS y consumido por cuentas-service
+> GET /admin/outbox?transferenciaId=54245584-5684-443c-980d-fe91201a8aa3
+< HTTP 200 [{"id":"9f5f30a1-3b35-47b1-bb6b-d2afc19e1c03","tipo":"TransferenciaCompletada","creado_en":"2026-12-03T05:27:31.758+00:00","publicado_en":"2026-12-03T05:27:32.627+00:00","intentos":1}]
+> GET /notificaciones?transferenciaId=54245584-5684-443c-980d-fe91201a8aa3
+< HTTP 200 [{"id":14,"event_id":"9f5f30a1-3b35-47b1-bb6b-d2afc19e1c03","tipo_evento":"TransferenciaCompletada","detalle":"Transferencia 54245584-... COMPLETADA: cuenta 4 -> cuenta 5, monto 30000","recibida_en":"2026-12-03T05:27:35.560+00:00"}]
+OK - evento TransferenciaCompletada recibido desde la cola
+Se fuerza un REENVIO del mismo evento (simula entrega 'al menos una vez'):
+> POST /admin/outbox/9f5f30a1-3b35-47b1-bb6b-d2afc19e1c03/republicar
+< HTTP 200 {"eventId":"9f5f30a1-...","mensaje":"Evento marcado para reenvio; se publicara de nuevo en SQS"}
+OK - el duplicado fue IGNORADO (sigue habiendo 1 notificacion)
+
+== 11. SEGURIDAD del punto de entrada unico
+> POST /cuentas/4/debitos {...}
+< HTTP 403 {"error":"RUTA_INTERNA","mensaje":"Esta operacion solo puede invocarla transferencias-service"}
+OK - HTTP 403
+> GET /admin/fallas   (sin X-Admin-Token)
+< HTTP 401 {"error":"NO_AUTORIZADO","mensaje":"Se requiere X-Admin-Token valido"}
+OK - HTTP 401
+
+== 12. Historial y estado de una transferencia
+< HTTP 200 [PENDIENTE "Transferencia recibida" -> DEBITADA "Debito aplicado en cuenta 4" -> COMPLETADA "Credito aplicado en cuenta 5"]
+[...] (listado de 10 transferencias de la cuenta 4)
+
+== RESULTADO
+TODAS LAS VERIFICACIONES PASARON

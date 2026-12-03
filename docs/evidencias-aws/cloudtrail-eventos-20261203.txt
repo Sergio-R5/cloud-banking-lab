@@ -1,0 +1,23 @@
+Eventos de CloudTrail (historial de eventos de administracion, 90 dias) - consultado 2026-12-03 22:12 UTC
+Solo eventos del proyecto cloud-banking (se omiten los de laboratorios anteriores). ID de cuenta enmascarado.
+Formato: fecha (UTC) | evento | servicio | usuario | recurso
+
+2026-11-28T20:41:28+00:00 PutParameter                  ssm.amazonaws.com      root  (SecureString /cloud-banking/..., valor no registrado)
+2026-11-28T20:41:29+00:00 PutParameter                  ssm.amazonaws.com      root  (SecureString /cloud-banking/..., valor no registrado)
+2026-11-28T20:41:31+00:00 PutParameter                  ssm.amazonaws.com      root  (SecureString /cloud-banking/..., valor no registrado)
+2026-11-28T20:41:41+00:00 CreateQueue                   sqs.amazonaws.com      root  https://sqs.us-east-1.amazonaws.com/XXXXXXXXXXXX/transferencias-eventos-dlq
+2026-11-28T20:41:42+00:00 CreateQueue                   sqs.amazonaws.com      root  https://sqs.us-east-1.amazonaws.com/XXXXXXXXXXXX/transferencias-eventos
+2026-11-28T20:42:03+00:00 AuthorizeSecurityGroupIngress ec2.amazonaws.com      root  sg-0c388902319d15862 (regla 80/tcp del SG de la aplicacion)
+2026-11-28T20:42:47+00:00 CreateRole                    iam.amazonaws.com      root  cloud-banking-ec2-rol
+2026-11-28T20:42:47+00:00 PutRolePolicy                 iam.amazonaws.com      root  CloudBankingMinimoPrivilegio
+2026-11-28T20:45:19+00:00 RunInstances                  ec2.amazonaws.com      root  vpc-07b6303254aed1b87 (EC2 cloud-banking-app)
+2026-11-28T20:50:13+00:00 SendCommand                   ssm.amazonaws.com      root  (Session Manager: prueba de permisos IAM en la EC2)
+2026-11-28T20:56:38+00:00 CreateBudget                  budgets.amazonaws.com  root  cloud-banking-lab-mensual
+2026-12-03T05:25:52+00:00 SendCommand                   ssm.amazonaws.com      root  (Session Manager: actualizacion de la EC2 a la ultima version de main)
+
+Observaciones:
+- Todas las acciones de infraestructura quedaron auditadas (quien, que, cuando y sobre que recurso).
+- La administracion de la EC2 se hizo con SSM SendCommand / Session Manager: no hay eventos de SSH ni llaves .pem.
+- Los PutParameter no registran el valor del secreto (SecureString).
+- Riesgo observado: las acciones se ejecutaron con el usuario raiz de la cuenta personal; en produccion se usaria
+  un usuario/rol IAM administrador con MFA (ver docs/SEGURIDAD.md).
