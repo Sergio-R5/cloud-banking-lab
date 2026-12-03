@@ -176,3 +176,29 @@ erDiagram
     }
 ```
 `CUENTAS/MOVIMIENTOS/NOTIFICACIONES` viven en el esquema `cuentas`; `TRANSFERENCIAS/HISTORIAL/OUTBOX` en el esquema `transferencias`. No hay claves foráneas entre esquemas: la relación es por ID y se coordina con la Saga.
+
+### Detalle del modelo y controles (Hito 2)
+
+El diagrama muestra relaciones lógicas: `movimientos.transferencia_id`,
+`notificaciones.transferencia_id`, los IDs de cuenta en `transferencias` y
+`outbox.agregado_id` no son claves foráneas. Incluso la relación de `outbox`
+con `transferencias` es lógica; solo `movimientos.cuenta_id` y
+`transferencia_historial.transferencia_id` tienen FK en las migraciones.
+
+| Tabla | Propósito y restricciones | Índices |
+|---|---|---|
+| `cuentas.cuentas` | Titular, saldo y estado; PK `id`, saldo no negativo y estado ACTIVA/BLOQUEADA. | PK automática. |
+| `cuentas.movimientos` | Débito, crédito o reverso y saldo resultante; FK a cuenta, monto positivo y UNIQUE `(transferencia_id, tipo)`. | PK y UNIQUE automáticos; `idx_movimientos_cuenta` por cuenta y fecha descendente. |
+| `cuentas.notificaciones` | Eventos recibidos; PK y `event_id` único para deduplicar. | PK y UNIQUE automáticos. |
+| `transferencias.transferencias` | Solicitud y estado de Saga; PK UUID, clave idempotente única, monto positivo, cuentas distintas y estado permitido. | PK y UNIQUE automáticos; índices de origen y destino por fecha; parcial `idx_transferencias_por_recuperar` para estados no finales. |
+| `transferencias.transferencia_historial` | Auditoría de transiciones; FK a transferencia y PK. | PK e `idx_historial_transferencia` por transferencia e ID. |
+| `transferencias.outbox` | Eventos persistidos para publicación; PK `id` es el event ID. | PK e índice parcial `idx_outbox_pendientes` por creación mientras `publicado_en IS NULL`. |
+
+Los esquemas se crean con propietarios `cuentas_app` y `transferencias_app`,
+y se revocan permisos públicos de la base y del esquema `public`. Las tablas
+son creadas mediante Flyway bajo el usuario y esquema de cada servicio. Son
+esquemas de una misma instancia, no bases ni servidores físicamente separados.
+Para comprobar los privilegios efectivos y ejecutar una lectura denegada:
+`bash scripts/probar-permisos-bd.sh`. Usa `SET ROLE cuentas_app` desde una
+sesión administradora local: prueba la autorización efectiva del rol, no el
+proceso de autenticación con contraseña. Requiere que las migraciones hayan terminado.
