@@ -1,0 +1,23 @@
+**.style.font-size: 24
+direction: down
+cuentas: "Esquema cuentas · cuentas_app" {
+  style.fill: "#EFF6FF"
+  cuenta: "cuentas\nPK id\ntitular, saldo, estado\nCHECK saldo >= 0"
+  movimiento: "movimientos\nPK id · FK cuenta_id\ntransferencia_id, tipo, monto\nUNIQUE (transferencia_id, tipo)"
+  notificacion: "notificaciones\nPK id · UNIQUE event_id\ntransferencia_id, tipo_evento"
+  cuenta -> movimiento: "1 a N · FK real"
+}
+transferencias: "Esquema transferencias · transferencias_app" {
+  style.fill: "#ECFDF5"
+  transferencia: "transferencias\nPK id · UNIQUE idempotency_key\nhash_solicitud, origen, destino\nmonto, estado, correlation_id"
+  historial: "transferencia_historial\nPK id · FK transferencia_id\nestado_anterior, estado_nuevo"
+  outbox: "outbox\nPK id (event_id) · agregado_id\ntipo, payload, publicado_en\nintentos, ultimo_error"
+  transferencia -> historial: "1 a N · FK real"
+  transferencia -> outbox: "Relación lógica · sin FK"
+}
+transferencias.transferencia -> cuentas.cuenta: "IDs · sin FK" {
+  style.stroke-dash: 4
+}
+transferencias.outbox -> cuentas.notificacion: "SQS · event_id · sin FK" {
+  style.stroke-dash: 4
+}

@@ -9,6 +9,8 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 
 ## Equipo
 
+**Equipo Alan Turing**, en reconocimiento a sus contribuciones a la historia de la computación.
+
 | Integrante | Rol | Responsabilidad principal |
 |---|---|---|
 | Ulises Estepa ([@HectorEstepa](https://github.com/HectorEstepa)) | Project Manager | Planificación, tablero (issues), riesgos, integración, informe |
@@ -17,6 +19,9 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 | Martín Vera [@MveraB014](https://github.com/MveraB014) | Database Engineer | Modelo de datos, transacciones, idempotencia, outbox, respaldos |
 
 La planificación y las tareas de cada rol están en los [Issues](../../issues) y [Milestones](../../milestones).
+
+Entregables PM: [plan, riesgos, correo, informe LaTeX/PDF y presentación](docs/pm/README.md).
+Los [diagramas D2 de Terrastruct](docs/diagramas/README.md) incluyen fuentes y exportaciones.
 
 ## Arquitectura
 
