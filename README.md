@@ -9,6 +9,8 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 
 ## Equipo
 
+**Equipo Alan Turing**, en reconocimiento a sus contribuciones a la historia de la computación.
+
 | Integrante | Rol | Responsabilidad principal |
 |---|---|---|
 | Ulises Estepa ([@HectorEstepa](https://github.com/HectorEstepa)) | Project Manager | Planificación, tablero (issues), riesgos, integración, informe |

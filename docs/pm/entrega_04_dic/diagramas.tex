@@ -1,0 +1,25 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}\usepackage[margin=1.8cm]{geometry}
+\usepackage{graphicx,xcolor,fancyhdr,hyperref}
+\definecolor{azul}{HTML}{232F3E}
+\hypersetup{pdftitle={Diagramas Cloud Banking Lab - Equipo Alan Turing},pdfauthor={Equipo Alan Turing}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Cloud Banking Lab / Equipo Alan Turing}\fancyhead[R]{\small INFO8002}\fancyfoot[C]{\thepage}\setlength{\headheight}{14pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{8pt}
+\newcommand{\diagrama}[3]{
+{\Large\bfseries\color{azul} #1\par}
+#2\par
+\vfill
+\begin{center}\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{#3}\end{center}
+\vfill
+{\small Elaborado con D2 de Terrastruct. La figura representa el diseño del proyecto.}\par
+}
+\begin{document}
+\diagrama{1. Arquitectura AWS}{Red, servicios y controles definidos en CloudFormation. La validación de recursos desplegados se realiza por separado.}{../../diagramas/red_aws.png}
+\newpage
+\diagrama{2. Arquitectura lógica}{Componentes de la aplicación, comunicación y persistencia de datos.}{../../diagramas/arquitectura.png}
+\newpage
+\diagrama{3. Modelo de datos}{Esquemas de Cuentas y Transferencias. Las relaciones lógicas se distinguen de las claves foráneas reales.}{../../diagramas/modelo_datos.png}
+\newpage
+\diagrama{4. Coordinación de transferencias}{Decisiones principales de la Saga: completar, compensar o conservar la operación en revisión.}{../../diagramas/saga.png}
+\end{document}
