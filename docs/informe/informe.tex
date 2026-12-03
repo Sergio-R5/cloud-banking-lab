@@ -20,7 +20,6 @@
 \makeatletter
 \renewcommand{\l@section}{\@dottedtocline{1}{0em}{2em}}
 \makeatother
-\newcommand{\pendiente}[1]{\textbf{Pendiente de validación:} #1}
 \newcommand{\fuente}[2]{\href{https://github.com/Sergio-R5/cloud-banking-lab/blob/d2ec67dcc36668d7d7e5342c8194cb3899e87ece/#1}{#2}}
 \begin{document}
 \hypersetup{pageanchor=false}
@@ -37,40 +36,39 @@
 \color{black}
 \begin{tabularx}{\textwidth}{@{}lX@{}}\toprule
 Integrante & Rol \\ \midrule
-Ulises Estepa & Project Manager (\archivo{@HectorEstepa}) \\
-Maximiliano Rubio & Backend Developer (\archivo{@Maxghos}) \\
-Sergio Rubio & Cloud Security Engineer (\archivo{@Sergio-R5}) \\
-Martín Vera & Database Engineer (\archivo{@MveraB014}) \\ \bottomrule
+Ulises Estepa & Gestión del proyecto \\
+Maximiliano Rubio & Desarrollo backend \\
+Sergio Rubio & Infraestructura y seguridad en la nube \\
+Martín Vera & Ingeniería de bases de datos \\ \bottomrule
 \end{tabularx}
 \vfill
 Profesor: Ignacio Briones Santander\par
-Entrega según pauta: 11 de diciembre de 2026\par
-Corte de integración documental: 3 de diciembre de 2026\par
-\vspace{0.4cm}
-\textbf{Versión para revisión del equipo.} Integra código y resultados publicados en el repositorio. Incluye la demo local aprobada. Las evidencias AWS y de restauración pendientes se identifican en el texto.\par
+11 de diciembre de 2026\par
 \end{titlepage}
 \hypersetup{pageanchor=true}
 \tableofcontents
 \newpage
 \section{Problema, objetivos y alcance}
+Cloud Banking Lab es un laboratorio académico de computación en la nube que simula transferencias entre cuentas con fondos ficticios. Su propósito es estudiar cómo varios servicios independientes pueden colaborar para realizar una operación y mantener la consistencia de los datos cuando se producen fallas. El usuario interactúa con una API REST para crear cuentas, consultar saldos y solicitar transferencias; internamente, el sistema coordina el descuento del monto en la cuenta de origen y su abono en la cuenta de destino.
+
 Una transferencia entre servicios puede debitar el origen y fallar antes de confirmar el abono. Una respuesta perdida tampoco permite concluir que la operación falló. El laboratorio estudia cómo coordinar estos casos mediante estados persistidos, operaciones idempotentes, compensación y verificación de movimientos.
 
-El objetivo es desarrollar, desplegar y defender una API académica en Java 11 y Spring Boot que gestione cuentas y transferencias ficticias. La solución debe mostrar al menos una transferencia exitosa, una rechazada y una compensada o recuperada, junto con protección de llamadas y mensajería confiable.
+El objetivo general es implementar una API en Java 11 y Spring Boot que permita analizar la consistencia, la resiliencia y la trazabilidad de transferencias distribuidas, con una arquitectura preparada para ejecutarse en AWS. Para ello se evalúan transferencias exitosas, rechazos de negocio, compensaciones y recuperación ante fallas, junto con mecanismos de protección de llamadas y entrega confiable de eventos.
 
 \textbf{Incluye:} creación de cuentas, saldos, movimientos, transferencias e historial; validaciones HTTP; Saga orquestada; Circuit Breaker, timeout y retry; outbox y SQS; esquemas de datos separados; gateway y configuración de infraestructura AWS.
 
 \textbf{Límites:} no usa fondos, cuentas ni datos personales reales. No implementa una plataforma bancaria productiva, autenticación de clientes bancarios, integración con bancos ni alta disponibilidad. PostgreSQL autoadministrado en EC2 se ajusta a la opción permitida por la pauta para controlar costos. RDS, ALB, Kubernetes y otros servicios no son necesarios para el alcance acordado.
 
-\subsection{Método y estado de la evidencia}
-La base revisada es el commit \archivo{d2ec67dcc36668d7d7e5342c8194cb3899e87ece} de main. El informe distingue: (a) implementación visible en código; (b) resultados reportados por el equipo; (c) comprobaciones pendientes. La revisión documental no demuestra por sí sola un despliegue activo. La actualización del 3 de diciembre incluye una ejecución integrada local con 48 verificaciones correctas. No se accedió a una cuenta AWS.
+\subsection{Metodología de validación}
+La evaluación combina el análisis de la arquitectura y del código con pruebas unitarias y pruebas de integración en un entorno local reproducible mediante Docker Compose. Este entorno reúne el gateway, los dos microservicios, PostgreSQL y ElasticMQ, que emula la interfaz de Amazon SQS. Las pruebas verifican los estados de las transferencias, los movimientos contables, la conservación del saldo total y la respuesta ante fallas controladas.
 
-Los nombres y roles se toman del README, con confirmación de Ulises Estepa para la portada. Cada responsable técnico debe validar su sección antes de entregar la versión final.
+La infraestructura AWS se analiza a partir de su definición en CloudFormation y de la configuración de los servicios. Por tanto, los resultados experimentales de este informe corresponden al entorno local; la validación operativa en AWS y la recuperación desde respaldos quedan fuera de las pruebas realizadas.
 
 \section{Arquitectura y decisiones de diseño}
-El sistema usa dos microservicios de dominio y un gateway. La comunicación síncrona coordina movimientos monetarios; la comunicación asíncrona propaga eventos finales. La figura representa la configuración definida en el repositorio, sin afirmar que los recursos AWS estén activos.
+El sistema usa dos microservicios de dominio y un gateway, que constituye el punto de entrada de las solicitudes. El servicio de cuentas administra saldos y movimientos; el de transferencias coordina la operación completa. La comunicación síncrona permite solicitar y verificar movimientos, mientras que la comunicación asíncrona propaga el resultado final mediante eventos. La figura presenta esta arquitectura y su correspondencia con los servicios previstos para AWS.
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth,height=0.59\textheight,keepaspectratio]{../diagramas/arquitectura.png}
-\caption{Arquitectura lógica. Fuente editable D2 de Terrastruct en docs/diagramas.}
+\caption{Arquitectura lógica del laboratorio y sus principales componentes.}
 \end{figure}
 
 \begin{tabularx}{\textwidth}{@{}p{3.3cm}X@{}}\toprule
@@ -104,11 +102,11 @@ transferencias.outbox & UUID del evento, agregado\_id lógico, payload, intentos
 Los índices de movimientos por cuenta y fecha, transferencias por origen/destino y el historial facilitan consultas. Los índices parciales del outbox pendiente y de transferencias recuperables reducen la búsqueda de trabajo del publicador y del job.
 
 \subsection{Transacciones y concurrencia}
-\archivo{CuentaServicio} usa transacciones locales y \archivo{SELECT ... FOR UPDATE} para serializar modificaciones de una cuenta. Un advisory lock por transferencia coordina crédito y reverso; la unicidad por transferencia y tipo evita repetir un movimiento. Un crédito posterior a un reverso debe rechazarse, y un reverso posterior al crédito también.
+\archivo{CuentaServicio} usa transacciones locales y \texttt{SELECT ... FOR UPDATE} para serializar modificaciones de una cuenta. Un advisory lock por transferencia coordina crédito y reverso; la unicidad por transferencia y tipo evita repetir un movimiento. Un crédito posterior a un reverso debe rechazarse, y un reverso posterior al crédito también.
 
 El script \archivo{db/init/01-esquemas.sh} crea propietarios distintos y revoca permisos públicos. Los servicios coordinan por API, sin escribir tablas ajenas. La prueba local acreditó aislamiento, concurrencia y cuadratura. Su procedimiento y resultados están incluidos en la sección de pruebas adicionales.
 
-La suma de saldos de las cuentas de una ejecución completa debe volver al total inicial tras completar o compensar sus transferencias. Entre el débito y el crédito/reverso puede existir dinero en tránsito; una medición durante esa ventana no se interpreta como una cuadratura final. \pendiente{backup y restauración probados del issue \#21, incluyendo frecuencia, retención y destino acordados.}
+La suma de saldos de las cuentas de una ejecución completa debe volver al total inicial tras completar o compensar sus transferencias. Entre el débito y el crédito o reverso puede existir dinero en tránsito; una medición durante esa ventana no se interpreta como una cuadratura final. La recuperación de la base de datos desde un respaldo requiere una evaluación independiente, con consultas de control que comprueben saldos, movimientos e historial después de la restauración.
 
 Fuentes: migraciones V1 de ambos servicios, inicialización de esquemas y \fuente{cuentas-service/src/main/java/cl/utem/cloudbanking/cuentas/dominio/CuentaServicio.java}{CuentaServicio}.
 
@@ -145,7 +143,7 @@ Idempotency-Key: demo-clave-unica
 {"cuentaOrigen":1,"cuentaDestino":2,"monto":30000}
 \end{lstlisting}
 \end{minipage}
-La respuesta de transferencia incluye UUID, estado y motivo cuando corresponde. Para una transferencia exitosa se espera HTTP 201 y estado \archivo{COMPLETADA}. No se incluye una respuesta fabricada como evidencia de ejecución.
+La respuesta de transferencia incluye un identificador UUID, el estado de la operación y un motivo cuando corresponde. Una transferencia exitosa devuelve HTTP 201 y estado \archivo{COMPLETADA}; el identificador permite consultar posteriormente su historial.
 
 \begin{tabularx}{\textwidth}{@{}p{2cm}X@{}}\toprule
 HTTP & Interpretación del contrato \\ \midrule
@@ -160,9 +158,11 @@ HTTP & Interpretación del contrato \\ \midrule
 El gateway bloquea débitos, créditos, reversos y la consulta global de movimientos desde el exterior. Esto no equivale a autenticación bancaria: crear cuentas y cambiar su estado son funciones de laboratorio. Fuentes: README, controllers y colección Postman en \archivo{docs/postman/}.
 
 \section{Saga orquestada y recuperación}
+Una Saga divide la transferencia en pasos coordinados por un orquestador. Cada paso confirma una transacción local y registra su avance. Si el abono al destino no puede completarse, la compensación devuelve al origen el monto previamente debitado. Ante una respuesta ambigua, el sistema consulta los movimientos antes de decidir, para evitar que una transferencia termine con un abono y una devolución simultáneos.
+
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth,height=0.63\textheight,keepaspectratio]{../diagramas/saga.png}
-\caption{Decisiones principales de la Saga. La reconciliación completa se documenta en SAGA.md.}
+\caption{Decisiones principales de la Saga y verificación de movimientos ante fallas.}
 \end{figure}
 
 \begin{enumerate}
@@ -185,7 +185,7 @@ COMPENSADA & Débito devuelto mediante reverso confirmado. \\ \bottomrule
 
 El job revisa hasta diez transferencias por ciclo, con más de 20 s sin actualizar en estados recuperables y espera de 10 s entre ciclos. Consulta movimientos y prioriza reverso, luego crédito y luego débito para decidir. Si no logra verificar, conserva la revisión. El control optimista de estado evita sobrescribir una transición concurrente.
 
-\textbf{Limitación conocida:} un débito extremadamente tardío que aparezca después de verificar ausencia de movimientos puede quedar fuera de la reconciliación automática al marcar RECHAZADA. La documentación restringe las fallas simuladas al crédito. No se debe afirmar que todos los escenarios de red y concurrencia están cubiertos. Fuente: \fuente{docs/SAGA.md}{Saga} y \fuente{docs/ARQUITECTURA.md}{riesgo restante documentado}.
+\textbf{Limitación conocida:} un débito extremadamente tardío que aparezca después de verificar ausencia de movimientos puede quedar fuera de la reconciliación automática al marcar RECHAZADA. Por este motivo, las fallas simuladas se concentran en la operación de crédito. La validación cubre los escenarios descritos y no permite generalizar el resultado a todas las fallas de red posibles. Fuente: \fuente{docs/SAGA.md}{Saga} y \fuente{docs/ARQUITECTURA.md}{análisis de arquitectura}.
 
 \section{Resiliencia e idempotencia}
 \begin{tabularx}{\textwidth}{@{}p{3.5cm}X@{}}\toprule
@@ -200,83 +200,85 @@ El orden documentado es Retry(CircuitBreaker(llamada)). Los errores de negocio 4
 
 La idempotencia opera en tres niveles: la key de API evita otra transferencia para la misma solicitud, la combinación transferencia/tipo evita duplicar movimiento monetario y event\_id evita duplicar la notificación consumida. La key asociada a un hash distingue una repetición válida de un cambio de datos.
 
-Fuente: \fuente{docs/RESILIENCIA.md}{Resiliencia} y configuración del servicio de transferencias. No describir \archivo{max-attempts=3} como tres reintentos adicionales.
+En esta configuración, \archivo{max-attempts=3} comprende una llamada inicial y hasta dos reintentos. Fuente: \fuente{docs/RESILIENCIA.md}{Resiliencia} y configuración del servicio de transferencias.
 
 \section{Mensajería y Transactional Outbox}
-La transición a estado final y la inserción del evento ocurren en una transacción local. El publicador busca pendientes cada 2 s, usa \archivo{FOR UPDATE SKIP LOCKED}, envía a SQS y marca \archivo{publicado_en}. Una caída después de enviar pero antes de marcar permite reenvío: el diseño admite entrega al menos una vez.
+El patrón Transactional Outbox conserva el evento de una transferencia en la misma base de datos que su estado final. Un proceso independiente lo publica después en la cola. Así, la confirmación de la operación no depende de que el servicio de mensajería esté disponible en ese instante.
 
-El consumidor registra la notificación con \archivo{ON CONFLICT (event_id) DO NOTHING} y elimina el mensaje después de procesarlo. La DLQ configurada recibe mensajes tras cinco recepciones fallidas. La cola principal define visibilidad 30 s y retención cuatro días; la DLQ, catorce días. Ambas usan SSE-SQS. \pendiente{adjuntar prueba en SQS real y de republicación con una sola notificación, más una inspección de DLQ.}
+La transición a estado final y la inserción del evento ocurren en una transacción local. El publicador busca pendientes cada 2 s, usa \texttt{FOR UPDATE SKIP LOCKED}, envía a SQS y marca \archivo{publicado_en}. Una caída después de enviar pero antes de marcar permite reenvío: el diseño admite entrega al menos una vez.
+
+El consumidor registra la notificación con \texttt{ON CONFLICT (event\_id) DO NOTHING} y elimina el mensaje después de procesarlo. La DLQ, o cola de mensajes no procesados, recibe mensajes tras cinco recepciones fallidas. En la configuración AWS, la cola principal define visibilidad de 30 s y retención de cuatro días; la DLQ tiene una retención de catorce días. Ambas usan SSE-SQS para el cifrado en reposo. La publicación, el consumo y la deduplicación se comprobaron con ElasticMQ; el comportamiento del servicio administrado y de la DLQ requiere validación en AWS.
 
 La mensajería desacopla la notificación del resultado síncrono: que la transferencia termine no significa que el evento ya esté consumido en ese instante. El campo publicado\_en y las notificaciones permiten seguir ese avance.
 
 \section{AWS y controles de seguridad}
 \begin{figure}[H]\centering
 \includegraphics[width=\textwidth,height=0.48\textheight,keepaspectratio]{../diagramas/red_aws.png}
-\caption{Red y servicios configurados en CloudFormation. Estado de despliegue por comprobar.}
+\caption{Diseño de red y servicios AWS definidos mediante CloudFormation.}
 \end{figure}
 \begin{tabularx}{\textwidth}{@{}p{3cm}X@{}}\toprule
-Control definido & Evidencia en código / comprobación necesaria \\ \midrule
-VPC y SG & VPC 10.20.0.0/16, subred pública 10.20.1.0/24 y privada reservada 10.20.2.0/24. Entrada solo TCP 80 según CIDR configurable; sin 22. Comprobar reglas reales. \\
-Administración & Session Manager mediante política administrada; EC2 exige IMDSv2 y permite hop limit 2. Demostrar sesión sin exponer secretos. \\
-IAM & Acceso a cola, parámetros del proyecto, grupo de logs y bucket de evidencias. Ejecutar prueba de acción permitida/denegada. \\
-Secretos & SecureString en SSM; arranque crea .env con permisos 600. Revisar permisos sin mostrar valores. \\
-Datos y evidencias & EBS cifrado de 20 GB; S3 privado con cifrado AES256 y política que exige TLS. Validar bloqueo público real. \\
-Logs & Driver awslogs por contenedor, grupo /cloud-banking/app con retención 7 días y cid de aplicación; adjuntar consulta real. \\ \bottomrule
+Control & Configuración y propósito \\ \midrule
+VPC y SG & VPC 10.20.0.0/16, subred pública 10.20.1.0/24 y privada reservada 10.20.2.0/24. La entrada se restringe a TCP 80 desde un CIDR configurable; el puerto SSH no se habilita. \\
+Administración & Session Manager permite administrar la instancia sin SSH. EC2 exige IMDSv2 y permite un límite de dos saltos para el acceso a metadatos. \\
+IAM & El rol de la instancia define acceso a la cola, los parámetros del proyecto, el grupo de logs y el bucket de evidencias. \\
+Secretos & Los parámetros sensibles se almacenan como SecureString en SSM. El arranque genera el archivo .env con permisos 600, restringidos a su propietario. \\
+Datos y evidencias & EBS cifrado de 20 GB y S3 privado con cifrado AES256. La política del bucket exige conexiones TLS. \\
+Logs & El driver awslogs envía registros por contenedor al grupo /cloud-banking/app, con retención de siete días. El identificador cid permite correlacionar solicitudes. \\ \bottomrule
 \end{tabularx}
 
-La plantilla reserva una subred privada, pero usa PostgreSQL dentro de EC2. No debe dibujarse un RDS activo. El historial de CloudTrail puede aportar acciones administrativas; no se acredita aquí un trail propio ni un evento capturado. El issue \#16 sigue abierto al corte.
+PostgreSQL se ejecuta dentro de EC2; la subred privada se reserva para una posible evolución de la arquitectura. El diseño no incorpora Amazon RDS. Para la auditoría administrativa, el historial de CloudTrail constituye una fuente complementaria a los logs de aplicación; su uso efectivo no formó parte de la validación local.
 
 \subsection{Limitaciones operativas y costos}
 La entrada del gateway usa HTTP, por lo que no ofrece TLS al cliente. Restringir el CIDR al equipo reduce exposición, pero no sustituye cifrado ni autenticación de usuarios. El laboratorio emplea datos ficticios y rutas de administración protegidas por token.
 
-La instancia por defecto es t3.small; su capacidad debe medirse con PostgreSQL y tres JVM. El uso de una instancia evita componentes adicionales, pero detener EC2 no elimina cargos de almacenamiento u otros recursos. Security debe confirmar un presupuesto con alerta, inventario y eliminación posterior; no se presenta una tarifa o un gasto medido sin verificación de región y cuenta. Antes de borrar el stack, exportar evidencias y probar respaldo porque el volumen está configurado para eliminarse con la instancia.
+La instancia por defecto es t3.small y concentra PostgreSQL y tres aplicaciones Java. Esta decisión reduce la complejidad del laboratorio, aunque requiere medir el uso de memoria y CPU para determinar su capacidad. La operación en AWS también exige controlar los costos mediante presupuesto, alertas e inventario de recursos: detener EC2 no elimina los cargos asociados al almacenamiento u otros servicios. El volumen se elimina con la instancia, por lo que la conservación de datos y evidencias requiere respaldos externos antes de retirar la infraestructura.
 
-Fuentes: \fuente{infra/aws/cloudbanking-infra.yaml}{CloudFormation}, \fuente{docs/SEGURIDAD.md}{Seguridad} y scripts de infra/aws. Su existencia acredita definición, no efectividad observada.
+Los controles descritos corresponden a la configuración de infraestructura. Su evaluación operativa requiere comprobar las reglas de red, los permisos IAM, el almacenamiento privado y la recepción de logs en una cuenta AWS. Fuentes: \fuente{infra/aws/cloudbanking-infra.yaml}{CloudFormation}, \fuente{docs/SEGURIDAD.md}{Seguridad} y scripts de despliegue.
 
-\section{Pruebas y evidencias}
-\subsection{Resultados publicados por el equipo}
-\archivo{docs/SAGA.md} incluye una salida de \archivo{mvn verify}: cinco pruebas de CuentaServicio y seis de SagaOrquestador, once en total, sin fallas ni errores y BUILD SUCCESS. Es un resultado reportado en el repositorio; no corresponde a una nueva ejecución realizada para este informe. La CI del PR también aprobó pruebas unitarias, infraestructura y demo: \href{https://github.com/Sergio-R5/cloud-banking-lab/actions/runs/47161371476}{ejecución 47161371476}.
+\section{Evaluación experimental y resultados}
+\subsection{Pruebas unitarias y comportamiento del circuito}
+Las pruebas unitarias evalúan las reglas de negocio del servicio de cuentas y las decisiones del orquestador de transferencias. La ejecución de \texttt{mvn verify} en un contenedor Maven finalizó con \textbf{11 pruebas aprobadas, cero fallas y cero errores}: cinco corresponden a \archivo{CuentaServicio} y seis a \archivo{SagaOrquestador}. Como verificación complementaria, la integración continua aprobó las pruebas unitarias, la validación de infraestructura y la demostración de extremo a extremo. El registro está disponible en la \href{https://github.com/Sergio-R5/cloud-banking-lab/actions/runs/47161371476}{ejecución de integración continua}.
 
-\archivo{docs/RESILIENCIA.md} contiene ocho capturas locales del circuito y reintentos. Las imágenes siguientes se reutilizan como evidencia existente del equipo, sin atribuirlas a AWS ni a una ejecución nueva.
+Las capturas de la prueba local de resiliencia muestran la evolución del circuito de créditos. En estado OPEN, las nuevas llamadas se rechazan de forma rápida; tras el período de espera, HALF\_OPEN habilita llamadas de sondeo y, si estas tienen éxito, el circuito vuelve a CLOSED. Este comportamiento permite recuperar el servicio sin mantener llamadas continuas hacia un componente que está fallando.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.47\textwidth]{../evidencias/03-cb-open.png}\hfill
 \includegraphics[width=0.47\textwidth]{../evidencias/04-cb-half-open.png}
-\caption{Capturas existentes: OPEN y HALF\_OPEN de cuentasCreditos. Fuente: evidencias del repositorio.}
+\caption{Circuito de créditos en estados OPEN y HALF\_OPEN durante una falla controlada.}
 \end{figure}
 \begin{figure}[H]\centering
 \includegraphics[width=0.66\textwidth]{../evidencias/05-cb-closed-recuperado.png}
-\caption{Captura existente: CLOSED tras recuperación. No reemplaza el log integrado de entrega.}
+\caption{Retorno del circuito a CLOSED después de recuperar el servicio.}
 \end{figure}
 
-\subsection{Validación integrada local del issue \#2}
-El 3 de diciembre de 2026, entre 14:28:42 y 14:29:34 (America/Santiago), se levantó el proyecto en el PC de Ulises Estepa con Docker Desktop 4.43.2, Engine 28.3.2, Compose 2.38.2 y Git Bash. La revisión ejecutada fue \archivo{4642c03affa8c2e9348f9c3dc888742b6801e451}; los cinco contenedores quedaron activos y PostgreSQL saludable.
+\subsection{Validación funcional integrada}
+La validación funcional se realizó con los cinco componentes del entorno local ejecutándose en contenedores: gateway, servicio de cuentas, servicio de transferencias, PostgreSQL y ElasticMQ. Antes de iniciar las solicitudes se verificó la disponibilidad de la base de datos y de los servicios. El script de demostración evaluó el flujo completo a través del gateway, incluyendo las respuestas HTTP, los estados persistidos, los saldos y las notificaciones.
 
-\textbf{Resultado medido: 48 verificaciones correctas, cero fallas y código de salida 0.} El script terminó con TODAS LAS VERIFICACIONES PASARON en 51,98 s, excluyendo descarga, compilación y arranque. Comprobó éxito, rechazo, idempotencia y 409, compensación, timeout ambiguo, recuperación del circuito, evento consumido, deduplicación y controles del gateway. Los saldos finales de las cuentas 1/2/3 fueron 67000/38000/0, total 105000.
+La ejecución finalizó con \textbf{48 verificaciones correctas, cero fallas y código de salida 0}, en un tiempo de 51,98 s que excluye la descarga, compilación y puesta en marcha. Se comprobaron transferencias exitosas, rechazos, repetición idempotente y conflicto de clave, compensación, timeout con resultado ambiguo, recuperación del circuito, consumo y deduplicación de eventos y controles del gateway. Las tres cuentas de prueba terminaron con saldos de 67000, 38000 y 0; su suma conservó el total inicial de 105000.
 
-El log íntegro y su resumen están en \archivo{docs/pm/validacion/}; el procedimiento y el alcance se registran en \archivo{docs/pm/VALIDACION_LOCAL.md}. Se usó ElasticMQ local, por lo que esta evidencia no acredita SQS real ni despliegue AWS. Es una ejecución asistida en este PC, no los dos ensayos del equipo ni la ejecución personal de los demás integrantes.
+El registro completo de ejecución, su resumen y el procedimiento reproducible se conservan en la documentación de validación del repositorio. El uso de ElasticMQ permite evaluar la integración de mensajería en local; la comprobación con Amazon SQS se considera una etapa posterior de validación en la nube.
 
 \subsection{Pruebas locales adicionales}
-Después de la demo se ejecutaron seis escenarios adicionales: tres rondas de 50 transferencias concurrentes (12 trabajadores), 32 duplicados en paralelo, conflicto de clave con montos distintos, aislamiento de esquemas, restricción SQL de saldo y recuperación tras detener y reiniciar cuentas-service. \textbf{Los seis escenarios aprobaron.}
+Se ejecutaron seis escenarios adicionales para evaluar concurrencia, integridad y recuperación: tres rondas de 50 transferencias con 12 trabajadores concurrentes; 32 solicitudes paralelas con la misma clave; conflicto de clave con montos distintos; aislamiento de esquemas; restricción SQL de saldo no negativo; y recuperación tras detener y reiniciar el servicio de cuentas. \textbf{Los seis escenarios se completaron satisfactoriamente.}
 
 En cada ronda concurrente completaron 33 transferencias de 30 y se rechazaron 17 por fondos insuficientes, partiendo de 1000. Los saldos terminaron en 10 y 990; los movimientos no registraron saldo negativo. Las 32 solicitudes con la misma clave generaron una sola transferencia, un débito, un crédito y una notificación. Los usuarios de base de datos pudieron consultar su esquema y recibieron denegación en el ajeno.
 
-La prueba de caída observó DEBITADA antes de detener cuentas; la respuesta pasó a EN\_REVISION y, tras reiniciar el servicio, el job terminó COMPLETADA y los saldos quedaron en 900/100. No se duplicaron movimientos. También se ejecutó \archivo{mvn verify} localmente en un contenedor Maven: \textbf{11 pruebas aprobadas, cero fallas y cero errores, BUILD SUCCESS}.
+La prueba de interrupción partió de una transferencia en estado DEBITADA. Al detener el servicio de cuentas, la operación pasó a EN\_REVISION. Después de reiniciarlo, el proceso periódico de reconciliación llevó la transferencia a COMPLETADA y los saldos quedaron en 900 y 100, sin duplicar movimientos. Este resultado muestra que la información persistida permite retomar la operación cuando vuelve a estar disponible el servicio.
 
-Las evidencias y el procedimiento están en \archivo{docs/pm/PRUEBAS_ADICIONALES.md} y \archivo{docs/pm/validacion/}. El script reproducible es \archivo{scripts/pruebas-integracion.py}. Estos resultados locales no acreditan un despliegue AWS ni una prueba de restauración.
+El procedimiento y los resultados detallados se conservan en \archivo{docs/pm/PRUEBAS_ADICIONALES.md} y \archivo{docs/pm/validacion/}. La automatización se encuentra en \archivo{scripts/pruebas-integracion.py}. La recuperación del servicio evaluada aquí utiliza la base de datos existente; no equivale a restaurar los datos desde un respaldo.
 
 \subsection{Procedimiento reproducible y resultados de referencia}
 \begin{minipage}{\textwidth}
-Desde una copia de la revisión acordada, configurar \archivo{.env} conforme al README y ejecutar:
+La reproducción de la validación requiere configurar las variables de entorno y ejecutar los siguientes comandos desde la raíz del proyecto:
 \begin{lstlisting}
 docker compose up -d --build
 bash scripts/demo.sh
 \end{lstlisting}
 \end{minipage}
-El script crea sus propias cuentas ficticias y genera \archivo{evidencias/demo-<fecha>.log}. En AWS usar el gateway desplegado y el token obtenido por el procedimiento de Security. Guardar código de salida, SHA, fecha/hora, ambiente y ejecutor. No publicar el token ni el archivo .env.
+El script crea cuentas ficticias independientes y genera un registro en \archivo{evidencias/demo-<fecha>.log}. Las solicitudes utilizan el gateway local y las credenciales administrativas se obtienen de la configuración del entorno. El registro permite relacionar cada comprobación con su resultado sin incorporar los valores de los secretos.
 
 \begin{longtable}{@{}p{1cm}p{4.4cm}p{6.8cm}@{}}\toprule
-Paso & Caso & Resultado esperado, comprobado en la demo local \\ \midrule\endhead
+Paso & Caso & Resultado observado en la validación local \\ \midrule\endhead
 1--4 & Creación y transferencia 30000 & A=100000/B=5000 antes; A=70000/B=35000 después; 201 COMPLETADA. \\
 5 & Fondos insuficientes & 422 RECHAZADA; B permanece en 35000. \\
 6 & Idempotencia y conflicto & Misma key devuelve mismo UUID, sin nuevo débito; contenido distinto devuelve 409. \\
@@ -287,40 +289,33 @@ Paso & Caso & Resultado esperado, comprobado en la demo local \\ \midrule\endhea
 11--12 & Entrada única y trazabilidad & 403 interno, 401 admin sin token, historial y logs con cid. \\
 \bottomrule\end{longtable}
 
-Los saldos de la tabla son aserciones del script que pasaron en la ejecución local registrada. La suma inicial de sus tres cuentas es 105000 y se conserva al final esperado (67000 + 38000 + 0). Las cuentas deben seleccionarse por los IDs creados en esa ejecución; las ejecuciones anteriores dejan sus datos.
+Los saldos de la tabla corresponden a las comprobaciones aprobadas durante la ejecución. La suma inicial de las tres cuentas es 105000 y coincide con el total final (67000 + 38000 + 0). La conservación del total se evalúa una vez que las operaciones han alcanzado sus estados finales. Cada ejecución utiliza sus propios identificadores para evitar mezclar los datos de pruebas anteriores.
 
-\subsection{Pendientes para cerrar la evidencia}
-\begin{enumerate}
-\item Backend: validar los ejemplos HTTP y mantener evidencia del commit final. El log local ya está adjunto.
-\item Security: adjuntar recursos AWS reales, SQS, S3, logs, permitido/denegado IAM y registro administrativo sin secretos.
-\item Database: integrar la evidencia local ya obtenida de aislamiento, concurrencia y cuadratura; completar restauración con consultas de control.
-\item PM: registrar dos ensayos completos con duración real, participantes, preguntas y Plan B probado; confirmar correo inicial y entrega institucional.
-\end{enumerate}
-El índice operativo está en \archivo{docs/pm/EVIDENCIAS.md}. Estas tareas conservan su estado pendiente aunque el texto del informe ya esté integrado.
+\subsection{Alcance de los resultados}
+Las pruebas demuestran el comportamiento funcional de la aplicación y sus mecanismos de integridad en el entorno local descrito. La validación en AWS requiere repetir los flujos sobre la infraestructura desplegada y comprobar adicionalmente las políticas IAM, la conectividad, la privacidad de S3, los logs y las colas SQS y DLQ. La continuidad de los datos exige una prueba separada de respaldo y restauración. Estas evaluaciones no se incluyen entre los resultados aprobados de este informe.
 
 \section{Gestión, dificultades y mitigaciones}
-La distribución por roles permite integrar el trabajo mediante issues y milestones. El hito inicial del 27 de noviembre está vencido; el envío al profesor no está acreditado. Se prepara un borrador con roles, alcance y diagrama. El siguiente hito es el 4 de diciembre y la entrega final el 11.
+El proyecto se organiza en cuatro áreas complementarias: gestión, desarrollo backend, infraestructura y seguridad, y bases de datos. Esta distribución permite abordar la aplicación, el entorno de ejecución y la integridad de los datos como partes de una misma solución. La integración se apoya en el control de versiones, la documentación técnica y los procedimientos de prueba reproducibles.
 
 La dificultad técnica central es diferenciar un rechazo definitivo de un resultado ambiguo. La solución verifica movimientos antes de compensar y conserva EN\_REVISION cuando no puede resolver. La publicación confiable de eventos también exige manejar la ventana entre envío y marcado del outbox; la deduplicación absorbe reenvíos.
 
-En integración, el riesgo principal es confundir código disponible con funcionamiento demostrado. La matriz de evidencias asigna a cada rol pruebas y archivos concretos. El registro \archivo{docs/RIESGOS.md} cubre también costos, exposición de credenciales, pérdida del volumen, dependencia de integrantes y falla de la demostración.
+La integración requiere comprobar que los contratos HTTP, los estados de la Saga y las restricciones de la base de datos sean coherentes. Las pruebas automatizadas y el registro de resultados permiten detectar diferencias entre el diseño y la ejecución. Otros riesgos operativos son la exposición de credenciales, la pérdida del volumen de datos, el consumo de recursos en AWS y la indisponibilidad durante una demostración; sus mitigaciones incluyen parámetros seguros, respaldos, control de costos y un procedimiento de ejecución documentado.
 
-Las reuniones cada dos días y ensayos del 6 y 9 de diciembre son una propuesta por acordar. No se incluyen actas ficticias ni tiempos de ensayos inventados. Cada integrante debe poder explicar la solución completa y mostrar su participación mediante contribuciones verificables.
+La documentación conjunta relaciona la arquitectura con las decisiones de implementación y sus resultados de prueba. De este modo, la explicación del laboratorio puede seguir una secuencia común: solicitud de transferencia, modificación de saldos, manejo de fallas y verificación del estado final.
 
 \section{Conclusiones}
 La implementación revisada reúne los componentes requeridos para estudiar transferencias distribuidas: propiedad de datos por servicio, Saga persistida, idempotencia y publicación con outbox. Separar el circuito de créditos permite observar fallas controladas sin bloquear innecesariamente la verificación y la compensación.
 
-Las capturas y resultados publicados por Backend se complementaron con la demo local de 48 verificaciones, seis escenarios adicionales de integración y once pruebas unitarias locales, todos aprobados. La evidencia de concurrencia, integridad e aislamiento ya está registrada. La aceptación final requiere completar evidencias reales de AWS y restauración. El informe identifica esas brechas.
+La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. La validación del entorno AWS y de la restauración desde respaldos constituye la siguiente etapa para evaluar la operación de la solución.
 
 El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, entrada HTTP, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Una evolución de alcance requeriría resolver esas limitaciones, medir capacidad y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
-\section{Fuentes y control de versión}
+\section{Referencias}
 \begin{enumerate}
 \item Ignacio Briones Santander, \emph{Pauta Proyecto Final Cloud Banking Lab UTEM}, pp. 1--2. Objetivos, requisitos, rúbrica y fechas proporcionados por el equipo.
 \item \fuente{README.md}{Repositorio Cloud Banking Lab: README}. Integrantes, contratos y reproducción.
 \item \fuente{docs/ARQUITECTURA.md}{Arquitectura}, \fuente{docs/SAGA.md}{Saga}, \fuente{docs/RESILIENCIA.md}{Resiliencia} y \fuente{docs/SEGURIDAD.md}{Seguridad}. Documentación técnica del equipo.
-\item Código, migraciones, Compose, scripts y plantilla CloudFormation de la revisión indicada. Los enlaces anteriores fijan el commit base para evitar cambios silenciosos de fuentes.
-\item \href{https://github.com/Sergio-R5/cloud-banking-lab/issues}{Issues del proyecto}. Corte de estado consultado el 03-12-2026, sujeto a evolución posterior.
-\item \href{https://d2lang.com/tour/install/}{D2: documentación oficial}. Diagramas generados con D2 v0.10.1, herramienta de Terrastruct, con fuentes editables en docs/diagramas. El uso de D2 no implica uso del editor web ni del motor TALA.
+\item \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/81ce1f48570d2ee04fb7f0fce7c30f11d71e11be/docs/pm/VALIDACION_LOCAL.md}{Validación funcional integrada} y \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/81ce1f48570d2ee04fb7f0fce7c30f11d71e11be/docs/pm/PRUEBAS_ADICIONALES.md}{pruebas adicionales de integración}. Procedimientos, registros y resultados experimentales.
+\item \href{https://d2lang.com/tour/install/}{D2: documentación oficial}. Herramienta de Terrastruct utilizada para elaborar los diagramas, cuyas fuentes editables se conservan en el repositorio.
 \end{enumerate}
 \end{document}
