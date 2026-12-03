@@ -11,10 +11,10 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 
 | Integrante | Rol | Responsabilidad principal |
 |---|---|---|
-| Héctor ([@HectorEstepa](https://github.com/HectorEstepa)) | Project Manager | Planificación, tablero (issues), riesgos, integración, informe |
+| Ulises Estepa ([@HectorEstepa](https://github.com/HectorEstepa)) | Project Manager | Planificación, tablero (issues), riesgos, integración, informe |
 | Maximiliano Rubio ([@Maxghos](https://github.com/Maxghos)) | Backend Developer | Endpoints, Saga, Circuit Breaker / Retry, pruebas funcionales |
 | Sergio Rubio ([@Sergio-R5](https://github.com/Sergio-R5)) | Cloud Security Engineer | VPC, Security Groups, IAM mínimo privilegio, secretos (SSM), logs |
-| [@MveraB014](https://github.com/MveraB014) | Database Engineer | Modelo de datos, transacciones, idempotencia, outbox, respaldos |
+| Martín Vera [@MveraB014](https://github.com/MveraB014) | Database Engineer | Modelo de datos, transacciones, idempotencia, outbox, respaldos |
 
 La planificación y las tareas de cada rol están en los [Issues](../../issues) y [Milestones](../../milestones).
 
