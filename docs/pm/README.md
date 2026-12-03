@@ -23,9 +23,9 @@ También ejecuté [seis pruebas adicionales de integración y once unitarias loc
 1. Revisar y enviar el correo desde la cuenta institucional, conservando comprobante. El paquete no envía correo.
 2. Acordar hora para reuniones cada dos días y registrar acuerdos reales. Las fechas del plan son propuestas.
 3. Cada rol aporta evidencias faltantes y valida su sección del informe.
-4. Realizar los dos ensayos completos, medir tiempos y grabar el Plan B. La diapositiva 9 ya contiene los resultados de las pruebas locales.
+4. Realizar los dos ensayos completos, medir tiempos y grabar el Plan B. Las diapositivas 14 a 16 presentan los resultados de las pruebas locales.
 5. Actualizar la versión final del informe y presentación antes del 11-dic.
 
 Los issues #5 (riesgos) y #6 (informe consolidado) están completados. #3, #4 y #7 conservan acciones de coordinación y ensayos. Un PR de documentos no acredita envío, reunión, ensayo ni despliegue.
 
-La presentación tiene notas para el expositor y fuentes. Rediseñé sus diez diapositivas con la plantilla AWS minimalista, conservando el contenido técnico y las evidencias reales. Incluí una [copia PDF](presentacion/presentacion.pdf) y las [indicaciones de edición](presentacion/README.md). El diagrama de arquitectura tiene fuente D2 y versión vectorial dentro del PowerPoint. Los tiempos del guion son objetivos que deben ajustarse con ensayos reales.
+La presentación resume el informe en 18 diapositivas, con explicaciones de objetivos, arquitectura, funcionamiento, datos, fallas, AWS, pruebas y conclusiones. Tiene notas para el expositor y fuentes, una [copia PDF](presentacion/presentacion.pdf) y las [indicaciones de edición](presentacion/README.md). El diagrama de arquitectura se elabora en D2 de Terrastruct y se incrusta como PNG para compatibilidad entre visores. Los tiempos del guion son objetivos que deben ajustarse con ensayos reales.
