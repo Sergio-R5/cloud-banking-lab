@@ -106,7 +106,7 @@ Los índices de movimientos por cuenta y fecha, transferencias por origen/destin
 \subsection{Transacciones y concurrencia}
 \archivo{CuentaServicio} usa transacciones locales y \archivo{SELECT ... FOR UPDATE} para serializar modificaciones de una cuenta. Un advisory lock por transferencia coordina crédito y reverso; la unicidad por transferencia y tipo evita repetir un movimiento. Un crédito posterior a un reverso debe rechazarse, y un reverso posterior al crédito también.
 
-El script \archivo{db/init/01-esquemas.sh} crea propietarios distintos y revoca permisos públicos. Los servicios coordinan por API, sin escribir tablas ajenas. \pendiente{la prueba local ya acreditó aislamiento, concurrencia y cuadratura; el responsable Database debe incorporar su explicación y cualquier validación adicional para entrega.}
+El script \archivo{db/init/01-esquemas.sh} crea propietarios distintos y revoca permisos públicos. Los servicios coordinan por API, sin escribir tablas ajenas. La prueba local acreditó aislamiento, concurrencia y cuadratura. Su procedimiento y resultados están incluidos en la sección de pruebas adicionales.
 
 La suma de saldos de las cuentas de una ejecución completa debe volver al total inicial tras completar o compensar sus transferencias. Entre el débito y el crédito/reverso puede existir dinero en tránsito; una medición durante esa ventana no se interpreta como una cuadratura final. \pendiente{backup y restauración probados del issue \#21, incluyendo frecuencia, retención y destino acordados.}
 
@@ -310,7 +310,7 @@ Las reuniones cada dos días y ensayos del 6 y 9 de diciembre son una propuesta 
 \section{Conclusiones}
 La implementación revisada reúne los componentes requeridos para estudiar transferencias distribuidas: propiedad de datos por servicio, Saga persistida, idempotencia y publicación con outbox. Separar el circuito de créditos permite observar fallas controladas sin bloquear innecesariamente la verificación y la compensación.
 
-Las capturas y resultados publicados por Backend aportan evidencia parcial de resiliencia y pruebas unitarias. La demo integrada ya pasó localmente con 48 verificaciones. La aceptación final requiere completar evidencias reales de AWS, pruebas adicionales de integridad y restauración. El informe permite revisar esas brechas sin presentarlas como resultados obtenidos.
+Las capturas y resultados publicados por Backend se complementaron con la demo local de 48 verificaciones, seis escenarios adicionales de integración y once pruebas unitarias locales, todos aprobados. La evidencia de concurrencia, integridad e aislamiento ya está registrada. La aceptación final requiere completar evidencias reales de AWS y restauración. El informe identifica esas brechas.
 
 El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, entrada HTTP, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Una evolución de alcance requeriría resolver esas limitaciones, medir capacidad y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
