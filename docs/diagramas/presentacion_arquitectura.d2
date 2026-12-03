@@ -1,0 +1,18 @@
+direction: right
+style.fill: "#232F3E"
+**.style.fill: "#304152"
+**.style.stroke: "#64748B"
+**.style.font-color: "#FFFFFF"
+**.style.font-size: 32
+gateway: "Gateway\nEntrada única"
+transferencias: "Transferencias\nSaga y outbox"
+cuentas: "Cuentas\nSaldos y movimientos"
+postgres: "PostgreSQL\nDos esquemas"
+sqs: "SQS\nEventos"
+gateway -> transferencias: {style.stroke: "#FF9900"}
+gateway -> cuentas: {style.stroke: "#FF9900"}
+transferencias -> cuentas: REST {style.stroke: "#FF9900"; style.font-color: "#FFFFFF"; style.font-size: 28}
+transferencias -> postgres: {style.stroke: "#94A3B8"}
+cuentas -> postgres: {style.stroke: "#94A3B8"}
+transferencias -> sqs: Outbox {style.stroke: "#FF9900"; style.font-color: "#FFFFFF"; style.font-size: 28}
+sqs -> cuentas: Evento {style.stroke: "#FF9900"; style.font-color: "#FFFFFF"; style.font-size: 28}
