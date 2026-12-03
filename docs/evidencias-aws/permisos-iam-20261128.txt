@@ -1,0 +1,19 @@
+Prueba de minimo privilegio del rol IAM de la EC2 (infra/aws/probar-permisos.sh)
+Ejecutada DENTRO de la EC2 via AWS Systems Manager (sin SSH) - 2026-11-28 20:50 UTC
+ID de cuenta enmascarado.
+
+Identidad: arn:aws:sts::XXXXXXXXXXXX:assumed-role/cloud-banking-ec2-rol/i-01f06232e72982c17
+
+[OK] PERMITIDO Leer atributos de la cola del proyecto (SQS)
+[OK] PERMITIDO Leer un secreto del proyecto /cloud-banking/admin-token
+[OK] DENEGADO Listar TODAS las colas de la cuenta
+     AccessDenied) when calling the ListQueues operation: User: arn:aws:sts::XXXXXXXXXXXX:assumed-role/cloud-banking-ec2-rol/i-01f06232e72982c17 is not authorized to perform: sqs:listqueues on resource: arn:aws:sqs:us-east-1:XXXXXXXXXXXX: because no identity-based policy allows the sqs:listqueues action
+[OK] DENEGADO Leer un parametro fuera de /cloud-banking/
+[OK] DENEGADO Listar todos los buckets S3
+     AccessDenied) when calling the ListBuckets operation: User: arn:aws:sts::XXXXXXXXXXXX:assumed-role/cloud-banking-ec2-rol/i-01f06232e72982c17 is not authorized to perform: s3:ListAllMyBuckets because no identity-based policy allows the s3:ListAllMyBuckets action
+[OK] DENEGADO Listar instancias EC2
+     UnauthorizedOperation) when calling the DescribeInstances operation: You are not authorized to perform this operation
+[OK] DENEGADO Crear un usuario IAM
+     AccessDenied) when calling the CreateUser operation: User: arn:aws:sts::XXXXXXXXXXXX:assumed-role/cloud-banking-ec2-rol/i-01f06232e72982c17 is not authorized to perform: iam:CreateUser on resource: arn:aws:iam::XXXXXXXXXXXX:user/intruso because no identity-based policy allows the iam:CreateUser action
+
+Resultado: 7/7 verificaciones como se esperaba (2 permitidas, 5 denegadas).
