@@ -1,0 +1,23 @@
+**.style.font-size: 24
+direction: down
+cliente: "Cliente ficticio\ncurl / Postman"
+ec2: "EC2 · configuración definida" {
+  style.fill: "#EFF6FF"
+  gateway: "Gateway\n80 AWS / 8080 local"
+  transferencias: "transferencias-service\nSaga y outbox"
+  cuentas: "cuentas-service\nSaldos y movimientos"
+  postgres: "PostgreSQL 16\nEsquemas y usuarios separados"
+  gateway -> transferencias
+  gateway -> cuentas
+  transferencias -> cuentas: REST idempotente
+  transferencias -> postgres: Esquema transferencias
+  cuentas -> postgres: Esquema cuentas
+}
+sqs: "SQS + DLQ\nEventos finales · deduplicación"
+operacion: "Operación AWS con rol IAM\nSSM: secretos y acceso\nCloudWatch: logs con cid\nS3 privado: evidencias"
+cliente -> ec2.gateway: HTTP
+ec2.transferencias -> sqs: Publicar outbox
+sqs -> ec2.cuentas: Consumir
+ec2 -> operacion: "Permisos acotados" {
+  style.stroke-dash: 4
+}
