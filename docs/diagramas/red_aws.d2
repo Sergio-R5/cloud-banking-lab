@@ -1,0 +1,23 @@
+**.style.font-size: 24
+direction: down
+cliente: "Equipo / cliente demo"
+vpc: "VPC 10.20.0.0/16" {
+  style.fill: "#EFF6FF"
+  igw: Internet Gateway
+  publica: "Subred pública 10.20.1.0/24" {
+    ec2: "EC2 · Docker\nGateway / cuentas / transferencias / PostgreSQL\nSG: entrada TCP 80 · sin SSH 22\nIMDSv2 · EBS cifrado"
+  }
+  privada: "Subred privada 10.20.2.0/24\nReservada · sin RDS desplegado"
+  igw -> publica.ec2: HTTP 80
+}
+servicios: "APIs AWS · HTTPS 443" {
+  direction: right
+  sqs: SQS + DLQ
+  ssm: "SSM\nSecretos y Session Manager"
+  logs: CloudWatch Logs
+  s3: "S3 privado\nSolo TLS"
+}
+cliente -> vpc.igw: "CIDR permitido configurable"
+vpc.publica.ec2 -> servicios: "Rol IAM temporal · salida 443"
+paquetes: Repositorios de paquetes
+vpc.publica.ec2 -> paquetes: "Salida HTTP 80"

@@ -1,0 +1,31 @@
+**.style.font-size: 24
+direction: down
+pendiente: PENDIENTE
+debito: "Aplicar débito idempotente\nVerificar movimientos si es ambiguo"
+debitada: DEBITADA
+credito: Aplicar crédito idempotente
+verificar: "Timeout / 5xx / circuito abierto\nConsultar movimientos reales"
+reverso: "Reverso idempotente\nAdvisory lock crédito / reverso"
+completada: COMPLETADA
+compensada: COMPENSADA
+rechazada: RECHAZADA
+revision: "EN_REVISION\nJob de recuperación"
+outbox: "Estado final + historial + outbox\nMisma transacción local"
+pendiente -> debito
+debito -> debitada: Confirmado
+debito -> rechazada: "Rechazo / sin débito verificado"
+debito -> revision: No verificable
+debitada -> credito
+credito -> completada: Confirmado
+credito -> reverso: Rechazo definitivo
+credito -> verificar: Resultado ambiguo
+verificar -> completada: Existe crédito
+verificar -> reverso: No existe crédito
+verificar -> revision: Consulta no disponible
+reverso -> compensada: Reverso confirmado
+reverso -> completada: Crédito ya aplicado
+reverso -> revision: No resuelto
+revision -> verificar: "Reconciliar movimientos\nVer SAGA.md para todos los casos"
+completada -> outbox
+compensada -> outbox
+rechazada -> outbox

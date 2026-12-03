@@ -1,0 +1,128 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{tabularx,booktabs,array,xcolor,enumitem,fancyhdr,hyperref,xurl}
+\definecolor{azul}{HTML}{232F3E}
+\definecolor{naranja}{HTML}{A66300}
+\hypersetup{colorlinks=true,urlcolor=azul,linkcolor=azul,pdftitle={Avance preliminar - Equipo Alan Turing},pdfauthor={Equipo Alan Turing}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{7pt}
+\renewcommand{\arraystretch}{1.18}
+\setlist{nosep,leftmargin=*}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small Cloud Banking Lab / Equipo Alan Turing}\fancyhead[R]{\small INFO8002}\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}\emergencystretch=2em
+\newcommand{\ruta}[1]{\nolinkurl{#1}}
+\begin{document}
+{\LARGE\bfseries\color{azul} Avance preliminar del proyecto\par}
+{\Large Cloud Banking Lab\par}
+{\large Equipo Alan Turing\par}
+Computación en la Nube / Universidad Tecnológica Metropolitana\\
+Profesor: Ignacio Briones Santander\\
+Entrega de avance: 4 de diciembre de 2026
+
+\section*{1. Integrantes y responsabilidades}
+El nombre del equipo reconoce las contribuciones de Alan Turing a la historia de la computación. La distribución de responsabilidades es la siguiente:
+
+\begin{tabularx}{\textwidth}{@{}p{3.5cm}p{2.6cm}X@{}}\toprule
+Integrante & Rol & Responsabilidad principal \\ \midrule
+Ulises Estepa & PM & Planificación, seguimiento, riesgos e integración del informe y la presentación. \\
+Maximiliano Rubio & Dev & API, coordinación de transferencias, resiliencia, mensajería y pruebas de aplicación. \\
+Sergio Rubio & Security & Infraestructura AWS, red, permisos, secretos, logs y control de recursos. \\
+Martín Vera & DB & Modelo de datos, integridad, aislamiento, concurrencia y respaldo/restauración. \\ \bottomrule
+\end{tabularx}
+
+\section*{2. Problema y propuesta de valor}
+Una transferencia distribuida puede descontar el monto del origen y perder la respuesta antes de confirmar el abono al destino. La repetición de solicitudes, las fallas de red y las interrupciones de servicios exigen verificar qué ocurrió antes de completar o devolver el monto.
+
+Cloud Banking Lab ofrece una demostración académica reproducible de este problema. Permite crear cuentas ficticias, transferir fondos, revisar movimientos y observar la respuesta del sistema ante fallas controladas.
+
+\textbf{Destinatarios:} estudiantes y docentes que estudian computación en la nube y sistemas distribuidos.
+
+\textbf{Valor propuesto:} relacionar decisiones de arquitectura con resultados observables mediante una API, historial de estados y pruebas automatizadas. La propuesta se centra en facilitar la enseñanza y demostración de consistencia y resiliencia en sistemas distribuidos.
+
+\textbf{Alcance:} fondos y datos ficticios. El proyecto no opera con bancos ni constituye una plataforma bancaria productiva.
+
+\newpage
+\section*{3. Tecnología seleccionada y justificación}
+Se seleccionó una arquitectura de microservicios con \textbf{Java 11 y Spring Boot}, ejecutada en contenedores Docker y preparada para desplegarse en EC2. El cómputo de la aplicación no utiliza funciones serverless.
+
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}X@{}}\toprule
+Decisión & Justificación para este laboratorio \\ \midrule
+Java y Spring Boot & Organizan las rutas REST, validaciones, servicios y reglas de negocio. Su integración con PostgreSQL permite delimitar transacciones locales y probar los componentes. \\
+Docker Compose & Reproduce el entorno con gateway, dos microservicios, PostgreSQL y emulación de SQS. La compilación se realiza dentro de Docker. \\
+EC2 & Permite ejecutar los contenedores y PostgreSQL autoadministrado en un entorno de alcance acotado. Una instancia concentra fallas y requiere control de capacidad. \\
+SQS y outbox & Desacoplan la notificación del flujo síncrono y permiten volver a publicar eventos pendientes; el consumidor evita duplicados. \\
+PostgreSQL & Proporciona restricciones, transacciones y bloqueos para proteger saldos y movimientos. \\ \bottomrule
+\end{tabularx}
+
+Una alternativa con funciones serverless requeriría adaptar la coordinación, las conexiones a la base de datos y la ejecución de procesos periódicos a ese modelo. Para este avance se mantiene una aplicación en contenedores que facilita observar y reproducir esos comportamientos. Los servicios administrados de mensajería y almacenamiento complementan el cómputo en EC2.
+
+\section*{4. Avances de API y microservicios}
+El gateway constituye la entrada única. Cuentas administra saldos y movimientos; Transferencias coordina la Saga, mantiene el historial y publica eventos. La Saga verifica movimientos ante resultados ambiguos, compensa cuando corresponde y conserva operaciones en revisión para reconciliación.
+
+\begin{tabularx}{\textwidth}{@{}p{8.2cm}X@{}}\toprule
+Ruta implementada & Función \\ \midrule
+\texttt{POST}~\ruta{/cuentas} & Crear cuenta ficticia. \\
+\texttt{GET}~\ruta{/cuentas/{id}/saldo} & Consultar saldo. \\
+\texttt{POST}~\ruta{/transferencias} & Solicitar transferencia con clave idempotente. \\
+\texttt{GET}~\ruta{/transferencias/{id}} & Consultar estado. \\
+\texttt{GET}~\ruta{/transferencias/{id}/historial} & Revisar transiciones. \\ \bottomrule
+\end{tabularx}
+
+La repetición con la misma clave y contenido devuelve la operación existente. La misma clave con datos distintos produce HTTP 409. Se incorporan timeout, reintentos acotados y Circuit Breaker para controlar fallas técnicas.
+
+\newpage
+\section*{5. Arquitectura AWS y seguridad}
+Los diagramas adjuntos representan la infraestructura definida en CloudFormation. El área de Seguridad publicó registros de su despliegue y validación en AWS, incluyendo la demostración con SQS real, permisos IAM y revisión de controles de infraestructura.
+
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}X@{}}\toprule
+Componente & Diseño definido \\ \midrule
+VPC y red & VPC propia, subred pública y subred privada reservada. El grupo de seguridad admite TCP 80 desde un CIDR configurable; no abre SSH. \\
+EC2 y EBS & Instancia con los contenedores y PostgreSQL; metadatos IMDSv2 y volumen cifrado. \\
+IAM y SSM & Rol de instancia con permisos sobre recursos del proyecto; parámetros sensibles en SecureString y administración por Session Manager. \\
+SQS y DLQ & Colas cifradas para eventos y mensajes con fallas reiteradas. \\
+S3 y CloudWatch & Bucket privado de evidencias con política TLS; logs por contenedor y correlación de solicitudes mediante cid. \\ \bottomrule
+\end{tabularx}
+
+Los controles del gateway bloquean rutas internas y exigen token en administración. La entrada de la aplicación utiliza HTTP y no incorpora autenticación de clientes bancarios, de acuerdo con su alcance académico. Las evidencias publicadas por Seguridad incluyen permisos IAM, red, logs y privacidad del almacenamiento sobre los recursos desplegados.
+
+\section*{6. Diseño de base de datos}
+PostgreSQL mantiene dos esquemas con usuarios separados. El servicio de Cuentas almacena cuentas, movimientos y notificaciones; Transferencias almacena operaciones, historial y outbox. Los servicios se coordinan mediante API y eventos, sin escribir directamente en las tablas ajenas.
+
+Las transacciones locales y los bloqueos de cuenta coordinan cambios simultáneos. Una restricción de saldo no negativo protege la integridad; la unicidad por transferencia y tipo de movimiento evita repetir efectos monetarios. La clave idempotente de la API y el identificador único de evento controlan duplicados de solicitudes y notificaciones.
+
+La recuperación de un servicio se probó conservando la base existente. La política de respaldo y la restauración con consultas de control deben completarse como validación de continuidad de datos.
+
+\textbf{Diagramas adjuntos:} arquitectura lógica, red y servicios AWS, modelo de datos y decisiones principales de la Saga. Sus fuentes editables se elaboraron con D2 de Terrastruct.
+
+\newpage
+\section*{7. Planificación y distribución de actividades}
+\begin{tabularx}{\textwidth}{@{}p{2cm}p{3cm}X@{}}\toprule
+Hito & Responsable & Resultado esperado \\ \midrule
+4-dic & PM + todos & Entregar avance, diagramas, justificación, evidencias locales y presentación preliminar. \\
+5--7 dic & Dev, Security y DB & Consolidar los registros AWS publicados, revisar observaciones y completar respaldo y restauración. \\
+6 y 9 dic & Todos & Ensayos propuestos de exposición y demostración; medir tiempos y resolver observaciones. \\
+8--10 dic & PM + todos & Revisión cruzada del informe, evidencias, presentación y versión de entrega. \\
+11-dic & Todos & Entrega final y defensa según pauta. \\ \bottomrule
+\end{tabularx}
+
+Las fechas de trabajo y ensayos son planificación propuesta, sujeta a coordinación del equipo. No representan reuniones o ensayos ya realizados. Cada área conserva la responsabilidad técnica indicada en la primera página; PM integra avances y registra dependencias, observaciones y riesgos.
+
+\section*{8. Evidencias de implementación}
+\begin{itemize}
+\item \textbf{48 verificaciones funcionales aprobadas:} transferencias exitosas, rechazos, compensación, idempotencia, timeout, circuito, mensajería y controles del gateway.
+\item \textbf{11 pruebas unitarias aprobadas:} cinco del servicio de cuentas y seis del orquestador de transferencias, sin fallas ni errores.
+\item \textbf{6 escenarios adicionales aprobados:} concurrencia, duplicados paralelos, conflicto de clave, aislamiento de esquemas, restricción de saldo y recuperación tras una interrupción.
+\end{itemize}
+
+Las tres rondas de 50 solicitudes concurrentes conservaron el total de 1000. Las 32 solicitudes paralelas con la misma clave generaron una sola transferencia. Tras detener y reiniciar Cuentas, una transferencia en revisión terminó como COMPLETADA sin duplicar movimientos.
+
+Además, la demostración en AWS aportada por Seguridad obtuvo \textbf{48 verificaciones aprobadas con Amazon SQS real}; la prueba IAM confirmó \textbf{7 de 7 resultados esperados}, con dos acciones permitidas y cinco denegadas. El paquete separa estos registros de los resultados locales. La restauración desde respaldos continúa pendiente.
+
+\section*{9. Material de entrega}
+Se acompañan los diagramas y una presentación comercial y técnica preliminar que explica el problema, el valor educativo, las decisiones tecnológicas, el funcionamiento y los resultados.
+
+Repositorio: \url{https://github.com/Sergio-R5/cloud-banking-lab}\\
+Integración de documentación: \url{https://github.com/Sergio-R5/cloud-banking-lab/pull/26}
+\end{document}
