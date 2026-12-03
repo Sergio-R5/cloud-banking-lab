@@ -1,6 +1,6 @@
 # Matriz de evidencias y aceptación
 
-Corte documental: 03-12-2026, base `d2ec67dcc36668d7d7e5342c8194cb3899e87ece`. Actualización: la aplicación se ejecutó localmente y pasó 48 verificaciones; ver [VALIDACION_LOCAL.md](VALIDACION_LOCAL.md). También pasaron seis pruebas adicionales de integración y once unitarias locales; ver [PRUEBAS_ADICIONALES.md](PRUEBAS_ADICIONALES.md). No se desplegó AWS.
+Corte documental: 03-12-2026, base `d2ec67dcc36668d7d7e5342c8194cb3899e87ece`. Actualización: la aplicación se ejecutó localmente y pasó 48 verificaciones; ver [VALIDACION_LOCAL.md](VALIDACION_LOCAL.md). También pasaron seis pruebas adicionales de integración y once unitarias locales; ver [PRUEBAS_ADICIONALES.md](PRUEBAS_ADICIONALES.md). Validación en AWS (Cloud Security): la misma demo pasó 48/48 contra la EC2 con Amazon SQS real (28-11 y 03-12) y la prueba de permisos IAM dio 7/7; ver [../evidencias-aws/](../evidencias-aws/README.md).
 
 **Código** = implementado/configurado en archivos. **Reportado** = resultado publicado por el equipo. **Pendiente** = falta adjuntar o repetir evidencia verificable. Un estado cerrado de GitHub no sustituye un resultado de ejecución.
 

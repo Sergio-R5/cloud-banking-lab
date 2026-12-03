@@ -1,6 +1,6 @@
 # Informe técnico en LaTeX (#6)
 
-`informe.tex` es la fuente editable y `informe.pdf` su versión compilada. El informe presenta el laboratorio, sus decisiones de diseño, la metodología y los resultados con redacción técnica dirigida al lector académico. El alcance experimental distingue la validación local de la evaluación operativa en AWS y de la restauración desde respaldos.
+`informe.tex` es la fuente editable y `informe.pdf` su versión compilada. El informe presenta el laboratorio, sus decisiones de diseño, la metodología y los resultados con redacción técnica dirigida al lector académico. El alcance experimental incluye la validación local y la validación operativa en AWS; la restauración desde respaldos queda fuera.
 
 ## Compilar
 

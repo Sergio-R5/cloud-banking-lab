@@ -41,4 +41,4 @@ La API quedó levantada para revisión. Una consulta de ejemplo es `GET http://l
 docker compose down
 ```
 
-El resultado acredita el entorno local de este PC. El issue #2 pide que cada integrante lo ejecute en su equipo, por lo que no corresponde cerrar la tarea colectiva solo con esta ejecución. Los dos ensayos de exposición y el despliegue AWS siguen pendientes.
+El resultado acredita el entorno local de este PC. El issue #2 pide que cada integrante lo ejecute en su equipo, por lo que no corresponde cerrar la tarea colectiva solo con esta ejecución. Los dos ensayos de exposición siguen pendientes. El despliegue AWS ya se validó por separado (ver `docs/evidencias-aws/`).
