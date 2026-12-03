@@ -1,6 +1,6 @@
 # Presentación Cloud Banking Lab
 
-Rediseñé las diez diapositivas a partir de la plantilla AWS minimalista y las indicaciones de diseño entregadas. Adapté el contenido existente: problema, arquitectura, Saga, resiliencia, datos, controles AWS, demostración, resultados locales y conclusiones.
+La presentación introduce el laboratorio como un simulador de transferencias entre cuentas con fondos ficticios. A continuación explica el recorrido de una solicitud, la recuperación ante fallas, la prevención de duplicados, la infraestructura AWS y los resultados locales. Mantiene diez diapositivas con el diseño AWS minimalista.
 
 - [PowerPoint editable](presentacion.pptx): textos, formas, iconos y notas del expositor.
 - [PDF para compartir](presentacion.pdf): conserva la apariencia sin depender de las fuentes instaladas.

@@ -14,7 +14,7 @@ Tiempo objetivo: 10 minutos de exposición/demo y 5 de preguntas. Fechas de ensa
 
 | Tiempo | Quién | Material / qué mostrar | Qué explicar y transición |
 |---|---|---|---|
-| 0:00–0:40 | PM | Portada y problema | “Somos un equipo de cuatro roles. Simulamos transferencias ficticias y mostramos cómo resolvemos fallas sin duplicar movimientos.” |
+| 0:00–0:40 | PM | Portada e introducción | “Cloud Banking Lab es un laboratorio que simula transferencias entre cuentas con fondos ficticios. Buscamos aprender cómo colaboran varios servicios y qué ocurre cuando uno falla. Si A transfiere 100 a B, el sistema debe descontar y abonar ese monto, o devolverlo sin duplicarlo.” |
 | 0:40–1:25 | PM | Arquitectura y alcance | Gateway único, dos servicios de dominio, esquemas separados, SQS. Una EC2 limita costos y disponibilidad. Ceder a Backend |
 | 1:25–2:15 | Backend | Saga y resiliencia | Estado persistido, verificar antes de compensar, tres intentos totales, circuito de créditos separado |
 | 2:15–3:05 | Database | Modelo de datos | Transacción local, bloqueo de cuenta, unicidad por transferencia/tipo y event_id. Total inicial de esta ejecución: 105000 |
@@ -29,6 +29,8 @@ Tiempo objetivo: 10 minutos de exposición/demo y 5 de preguntas. Fechas de ensa
 | 9:10–10:00 | PM | Resultado y límites | Mostrar resultado real y log. Informar incidencias si existen. Concluir con alcance académico y mejoras pendientes |
 
 El script avanza automáticamente. Estos bloques indican qué comentar cuando aparezca la salida, no pausas implementadas. En los ensayos medir su duración real y ajustar el relato; si termina antes, usar el log recién generado para resaltar escenarios. No modificar el script para saltar verificaciones ni afirmar que una captura antigua acaba de ejecutarse.
+
+La presentación sigue este relato: qué simula el laboratorio, cómo entra una solicitud, cómo se coordinan los saldos, qué ocurre ante una falla y qué resultados se obtuvieron. Antes de usar términos técnicos, explicar que débito significa descontar del origen, crédito significa abonar al destino y reverso significa devolver el monto. La Saga es el mecanismo que coordina esos pasos; la idempotencia permite repetir una solicitud sin repetir sus efectos.
 
 ## Plan B concreto
 
