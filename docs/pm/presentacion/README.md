@@ -19,6 +19,6 @@ La presentación es un resumen del informe técnico. Sus 18 diapositivas explica
 
 La paleta usa azul #232F3E, naranja #FF9900, blanco y gris claro. Las fuentes son Inter y JetBrains Mono; si el equipo no las tiene, se pueden instalar desde sus distribuciones oficiales: [Inter](https://github.com/rsms/inter/releases/tag/v4.1) y [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
 
-Los ejemplos ilustrativos se identifican como tales. Los resultados medidos proceden de la validación local documentada: 48 verificaciones funcionales, 11 pruebas unitarias y 6 escenarios adicionales. Las 150 solicitudes de concurrencia se ejecutaron en tres rondas de 50, con 12 trabajadores por ronda. La infraestructura AWS se presenta como configuración definida; su evaluación operativa queda fuera de esas pruebas.
+Los ejemplos ilustrativos se identifican como tales. Los resultados medidos proceden de la validación local documentada: 48 verificaciones funcionales, 11 pruebas unitarias y 6 escenarios adicionales. Las 150 solicitudes de concurrencia se ejecutaron en tres rondas de 50, con 12 trabajadores por ronda. La infraestructura AWS también se validó en operación: la misma demo obtuvo 48/48 contra la EC2 con Amazon SQS real y la prueba de permisos IAM dio 7/7 (ver `docs/evidencias-aws/`).
 
 Las notas contienen indicaciones para exponer y enlaces de respaldo. Antes de presentar, ensayar la selección y el ritmo de las diapositivas junto con el [guion de demostración](../GUION_DEMO.md).

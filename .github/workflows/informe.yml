@@ -1,0 +1,25 @@
+name: Informe PDF
+
+# Compila docs/informe/informe.tex con Tectonic y publica el PDF como artefacto,
+# para que cualquiera del equipo pueda regenerarlo sin instalar LaTeX.
+on:
+  push:
+    paths:
+      - "docs/informe/**"
+      - "docs/diagramas/**"
+      - "docs/evidencias/**"
+  workflow_dispatch:
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: wtfjoke/setup-tectonic@v3
+      - name: Compilar informe
+        working-directory: docs/informe
+        run: tectonic informe.tex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: informe-pdf
+          path: docs/informe/informe.pdf

@@ -41,7 +41,7 @@ Disparador: gateway sin respuesta o red/terminal bloqueada durante 30 s. PM dice
 | Rol | Pregunta | Respuesta breve defendible |
 |---|---|---|
 | PM | ¿Cómo distribuyeron y verificaron el trabajo? | Issues por rol, milestones y criterios de aceptación. Mostrar PR/actas reales; un documento planeado no acredita reunión |
-| PM | ¿Qué bloquea la entrega? | La matriz de evidencias identifica validación integrada, AWS y respaldo/restauración pendientes al corte; cada dueño confirma su sección |
+| PM | ¿Qué bloquea la entrega? | Validación local y en AWS ya aprobadas (48/48 en ambos entornos, IAM 7/7); queda pendiente respaldo/restauración y que cada dueño confirme su sección |
 | PM | ¿Por qué una sola EC2? | Reduce complejidad del laboratorio. Concentra fallas y limita escalabilidad; la pauta permite BD autoadministrada |
 | Backend | ¿Por qué Saga y no una transacción global? | Cada servicio es dueño de sus datos. La Saga coordina transacciones locales y estados para resolver fallas |
 | Backend | ¿Por qué verificar antes de compensar? | Un timeout puede ocultar un crédito ya aplicado. Verificar movimientos y serializar crédito/reverso evita una devolución incorrecta |
