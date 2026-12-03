@@ -6,7 +6,7 @@ Las valoraciones son estimaciones de planificación, no mediciones de incidentes
 
 | ID | Riesgo y señal de activación | P | I | Prioridad | Mitigación preventiva | Respuesta si ocurre | Responsable | Evidencia / estado |
 |---|---|---:|---:|---:|---|---|---|---|
-| R01 | Integración tardía: falla `demo.sh` o CI antes del hito | 2 | 3 | 6 alta | Misma revisión de main, Compose y colección Postman; integrar cambios pequeños | Congelar funcionalidades, aislar el primer escenario fallido y corregir con Backend | PM + Backend | Abierto; falta log integrado reciente (#2, #22) |
+| R01 | Integración tardía: falla `demo.sh` o CI antes del hito | 2 | 3 | 6 alta | Misma revisión de main, Compose y colección Postman; integrar cambios pequeños | Congelar funcionalidades, aislar el primer escenario fallido y corregir con Backend | PM + Backend | Demo local de 48 verificaciones y 6 escenarios adicionales aprobados; conservar seguimiento de integración (#2, #22) |
 | R02 | Gasto AWS: recursos activos fuera de sesiones o alerta de presupuesto | 2 | 3 | 6 alta | Security confirma Budget, inventario y horario de uso; no asumir que detener EC2 elimina todo costo | Detener uso, revisar facturación y eliminar recursos del proyecto con respaldo previo | Security | Scripts existentes; Budget real por confirmar (#17) |
 | R03 | Dependencia de una persona: otro integrante no puede explicar ni ejecutar un componente | 2 | 3 | 6 alta | Rotar operador de demo y realizar preguntas cruzadas por rol | Transferencia de conocimiento con README y guion antes del ensayo | PM + todos | Dos ensayos y registro pendientes (#7) |
 | R04 | Red o AWS falla durante exposición | 2 | 3 | 6 alta | Probar entorno antes; llevar video real y capturas locales sin secretos | Activar Plan B en 30 s y declarar que se muestra una ejecución grabada | PM + Security | Capturas de resiliencia disponibles; video completo pendiente |
@@ -21,4 +21,4 @@ Las valoraciones son estimaciones de planificación, no mediciones de incidentes
 
 ## Criterio de cierre
 
-El responsable adjunta evidencia verificable y el PM registra fecha y riesgo residual. Un issue cerrado o una plantilla de infraestructura no prueba por sí solo que el recurso esté desplegado. No hay incidentes ni mitigaciones nuevas ejecutadas que se deban dar por realizadas en este registro.
+El responsable adjunta evidencia verificable y el PM registra fecha y riesgo residual. Un issue cerrado o una plantilla de infraestructura no prueba por sí solo que el recurso esté desplegado. Se validó la mitigación de integración con la demo local y las pruebas adicionales del 03-12-2026; las demás acciones requieren su propia evidencia.

@@ -106,7 +106,7 @@ Los índices de movimientos por cuenta y fecha, transferencias por origen/destin
 \subsection{Transacciones y concurrencia}
 \archivo{CuentaServicio} usa transacciones locales y \archivo{SELECT ... FOR UPDATE} para serializar modificaciones de una cuenta. Un advisory lock por transferencia coordina crédito y reverso; la unicidad por transferencia y tipo evita repetir un movimiento. Un crédito posterior a un reverso debe rechazarse, y un reverso posterior al crédito también.
 
-El script \archivo{db/init/01-esquemas.sh} crea propietarios distintos y revoca permisos públicos. Los servicios coordinan por API, sin escribir tablas ajenas. \pendiente{demostrar con los usuarios reales que cuentas\_app no lee el esquema transferencias, ejecutar prueba de concurrencia y adjuntar cuadratura del responsable Database.}
+El script \archivo{db/init/01-esquemas.sh} crea propietarios distintos y revoca permisos públicos. Los servicios coordinan por API, sin escribir tablas ajenas. \pendiente{la prueba local ya acreditó aislamiento, concurrencia y cuadratura; el responsable Database debe incorporar su explicación y cualquier validación adicional para entrega.}
 
 La suma de saldos de las cuentas de una ejecución completa debe volver al total inicial tras completar o compensar sus transferencias. Entre el débito y el crédito/reverso puede existir dinero en tránsito; una medición durante esa ventana no se interpreta como una cuadratura final. \pendiente{backup y restauración probados del issue \#21, incluyendo frecuencia, retención y destino acordados.}
 
@@ -256,6 +256,15 @@ El 3 de diciembre de 2026, entre 14:28:42 y 14:29:34 (America/Santiago), se leva
 
 El log íntegro y su resumen están en \archivo{docs/pm/validacion/}; el procedimiento y el alcance se registran en \archivo{docs/pm/VALIDACION_LOCAL.md}. Se usó ElasticMQ local, por lo que esta evidencia no acredita SQS real ni despliegue AWS. Es una ejecución asistida en este PC, no los dos ensayos del equipo ni la ejecución personal de los demás integrantes.
 
+\subsection{Pruebas locales adicionales}
+Después de la demo se ejecutaron seis escenarios adicionales: tres rondas de 50 transferencias concurrentes (12 trabajadores), 32 duplicados en paralelo, conflicto de clave con montos distintos, aislamiento de esquemas, restricción SQL de saldo y recuperación tras detener y reiniciar cuentas-service. \textbf{Los seis escenarios aprobaron.}
+
+En cada ronda concurrente completaron 33 transferencias de 30 y se rechazaron 17 por fondos insuficientes, partiendo de 1000. Los saldos terminaron en 10 y 990; los movimientos no registraron saldo negativo. Las 32 solicitudes con la misma clave generaron una sola transferencia, un débito, un crédito y una notificación. Los usuarios de base de datos pudieron consultar su esquema y recibieron denegación en el ajeno.
+
+La prueba de caída observó DEBITADA antes de detener cuentas; la respuesta pasó a EN\_REVISION y, tras reiniciar el servicio, el job terminó COMPLETADA y los saldos quedaron en 900/100. No se duplicaron movimientos. También se ejecutó \archivo{mvn verify} localmente en un contenedor Maven: \textbf{11 pruebas aprobadas, cero fallas y cero errores, BUILD SUCCESS}.
+
+Las evidencias y el procedimiento están en \archivo{docs/pm/PRUEBAS_ADICIONALES.md} y \archivo{docs/pm/validacion/}. El script reproducible es \archivo{scripts/pruebas-integracion.py}. Estos resultados locales no acreditan un despliegue AWS ni una prueba de restauración.
+
 \subsection{Procedimiento reproducible y resultados de referencia}
 \begin{minipage}{\textwidth}
 Desde una copia de la revisión acordada, configurar \archivo{.env} conforme al README y ejecutar:
@@ -284,7 +293,7 @@ Los saldos de la tabla son aserciones del script que pasaron en la ejecución lo
 \begin{enumerate}
 \item Backend: validar los ejemplos HTTP y mantener evidencia del commit final. El log local ya está adjunto.
 \item Security: adjuntar recursos AWS reales, SQS, S3, logs, permitido/denegado IAM y registro administrativo sin secretos.
-\item Database: acreditar aislamiento de esquemas, concurrencia, cuadratura en reposo y restauración con consultas de control.
+\item Database: integrar la evidencia local ya obtenida de aislamiento, concurrencia y cuadratura; completar restauración con consultas de control.
 \item PM: registrar dos ensayos completos con duración real, participantes, preguntas y Plan B probado; confirmar correo inicial y entrega institucional.
 \end{enumerate}
 El índice operativo está en \archivo{docs/pm/EVIDENCIAS.md}. Estas tareas conservan su estado pendiente aunque el texto del informe ya esté integrado.
