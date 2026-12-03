@@ -18,6 +18,9 @@ Proyecto final de *Computación en la Nube (INFO8002)* — UTEM · Prof. Ignacio
 
 La planificación y las tareas de cada rol están en los [Issues](../../issues) y [Milestones](../../milestones).
 
+Entregables PM: [plan, riesgos, correo, informe LaTeX/PDF y presentación](docs/pm/README.md).
+Los [diagramas D2 de Terrastruct](docs/diagramas/README.md) incluyen fuentes y exportaciones.
+
 ## Arquitectura
 
 ```

@@ -1,0 +1,25 @@
+# Entregables de Project Manager
+
+PM: **Ulises Estepa (@HectorEstepa)**. Preparación documental del 3 de diciembre de 2026.
+
+| Issue | Material |
+|---|---|
+| [#3](https://github.com/Sergio-R5/cloud-banking-lab/issues/3) | [Borrador de correo](BORRADOR_CORREO.md) y [diagrama inicial](../diagramas/arquitectura.png) |
+| [#4](https://github.com/Sergio-R5/cloud-banking-lab/issues/4) | [Plan, hitos y seguimiento](PLAN_PROYECTO.md), [plantilla de acta](ACTA_REUNION.md) |
+| [#5](https://github.com/Sergio-R5/cloud-banking-lab/issues/5) | [Registro de riesgos](../RIESGOS.md) |
+| [#6](https://github.com/Sergio-R5/cloud-banking-lab/issues/6) | [Informe PDF](../informe/informe.pdf), [fuente LaTeX](../informe/informe.tex), [compilación](../informe/README.md) |
+| [#7](https://github.com/Sergio-R5/cloud-banking-lab/issues/7) | [Presentación editable](presentacion/presentacion.pptx), [guion y preguntas por rol](GUION_DEMO.md) |
+
+[Matriz de evidencias y ensayos](EVIDENCIAS.md): distingue implementación, resultados publicados y comprobaciones pendientes. Los cuatro diagramas tienen [fuentes D2 y exportaciones](../diagramas/README.md).
+
+## Uso inmediato
+
+1. Revisar y enviar el correo desde la cuenta institucional, conservando comprobante. El paquete no envía correo.
+2. Acordar hora para reuniones cada dos días y registrar acuerdos reales. Las fechas del plan son propuestas.
+3. Cada rol aporta evidencias faltantes y valida su sección del informe.
+4. Realizar los dos ensayos completos, medir tiempos, grabar el Plan B y actualizar la diapositiva 9 con resultados reales.
+5. Actualizar la versión final del informe y presentación antes del 11-dic.
+
+El registro de riesgos satisface el artefacto inicial de #5. #3, #4, #6 y #7 conservan acciones pendientes. Un PR de documentos no acredita envío, reunión, ensayo ni despliegue.
+
+La presentación tiene notas para el expositor y fuentes. Es un borrador: la diapositiva 9 señala evidencias faltantes. Los diagramas insertados se editan en D2 y se reemplazan tras exportarlos. Los tiempos del guion son objetivos que deben ajustarse con ensayos reales.
