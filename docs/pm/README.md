@@ -1,33 +1,23 @@
-# Entregables de Project Manager
+# Documentación del proyecto — Equipo Alan Turing
 
-Equipo: **Alan Turing**. PM: **Ulises Estepa (@HectorEstepa)**. Preparación documental del 3 de diciembre de 2026.
+Responsable de integración: **Ulises Estepa (PM)**. Los integrantes y sus roles se mantienen en el [README principal](../../README.md#equipo).
 
-| Issue | Material |
+## Entregables
+
+| Material | Archivo de referencia |
 |---|---|
-| [#3](https://github.com/Sergio-R5/cloud-banking-lab/issues/3) | [Borrador de correo](BORRADOR_CORREO.md) y [diagrama inicial](../diagramas/arquitectura.png) |
-| [#4](https://github.com/Sergio-R5/cloud-banking-lab/issues/4) | [Plan, hitos y seguimiento](PLAN_PROYECTO.md), [plantilla de acta](ACTA_REUNION.md) |
-| [#5](https://github.com/Sergio-R5/cloud-banking-lab/issues/5) | [Registro de riesgos](../RIESGOS.md) |
-| [#6](https://github.com/Sergio-R5/cloud-banking-lab/issues/6) | [Informe PDF](../informe/informe.pdf), [fuente LaTeX](../informe/informe.tex), [compilación](../informe/README.md) |
-| [#7](https://github.com/Sergio-R5/cloud-banking-lab/issues/7) | [Presentación editable](presentacion/presentacion.pptx), [guion y preguntas por rol](GUION_DEMO.md) |
+| Informe técnico completo | [PDF](../informe/informe.pdf), [LaTeX](../informe/informe.tex) y [compilación](../informe/README.md) |
+| Presentación comercial y técnica | [PowerPoint](presentacion/presentacion.pptx), [PDF](presentacion/presentacion.pdf) e [índice](presentacion/README.md) |
+| Avance preliminar del 4 de diciembre | [Documento y diagramas para adjuntar](entrega_04_dic/README.md) |
+| Correo institucional | [Mensaje para copiar](BORRADOR_CORREO.md) |
+| Diagramas editables | [D2 de Terrastruct, SVG y PNG](../diagramas/README.md) |
+| Planificación | [Responsabilidades, hitos y coordinación](PLAN_PROYECTO.md) |
+| Riesgos | [Registro del proyecto](../RIESGOS.md) |
+| Pruebas locales | [Procedimiento, resultados y registros](VALIDACION.md) |
+| Pruebas AWS | [Evidencias publicadas por Seguridad](../evidencias-aws/README.md) |
+| Criterios de entrega y ensayos | [Matriz de evidencias](EVIDENCIAS.md) |
+| Exposición y demostración | [Guion y defensa](GUION_DEMO.md), [plantilla de acta](ACTA_REUNION.md) |
 
-[Matriz de evidencias y ensayos](EVIDENCIAS.md): distingue implementación, resultados publicados y comprobaciones pendientes. Los cuatro diagramas tienen [fuentes D2 y exportaciones](../diagramas/README.md).
+El informe es la explicación completa; el avance es la entrega preliminar solicitada para el 4 de diciembre. El PowerPoint es editable y su PDF es la copia para compartir. Las fuentes LaTeX y D2 se conservan para mantener esos entregables.
 
-## Validación local realizada
-
-La [demo local del issue #2](VALIDACION_LOCAL.md) terminó con 48 verificaciones correctas, salida 0 y log íntegro. Se ejecutó en el PC de Ulises con Docker Desktop y ElasticMQ.
-
-También ejecuté [seis pruebas adicionales de integración y once unitarias locales](PRUEBAS_ADICIONALES.md), todas aprobadas.
-
-## Uso inmediato
-
-1. Revisar y enviar el correo desde la cuenta institucional, conservando comprobante. El paquete no envía correo.
-2. Acordar hora para reuniones cada dos días y registrar acuerdos reales. Las fechas del plan son propuestas.
-3. Cada rol aporta evidencias faltantes y valida su sección del informe.
-4. Realizar los dos ensayos completos, medir tiempos y grabar el Plan B. Las diapositivas 16 a 18 presentan los resultados de las pruebas locales.
-5. Actualizar la versión final del informe y presentación antes del 11-dic.
-
-Los issues #5 (riesgos) y #6 (informe consolidado) están completados. #3, #4 y #7 conservan acciones de coordinación y ensayos. Un PR de documentos no acredita envío, reunión, ensayo ni despliegue.
-
-La presentación comercial y técnica resume el informe en 20 diapositivas e incluye propuesta de valor y justificación tecnológica. Tiene notas para el expositor y fuentes, una [copia PDF](presentacion/presentacion.pdf) y las [indicaciones de edición](presentacion/README.md). El diagrama de arquitectura se elabora en D2 de Terrastruct y se incrusta como PNG para compatibilidad entre visores. Los tiempos del guion son objetivos que deben ajustarse con ensayos reales.
-
-El [paquete de avance del 4 de diciembre](entrega_04_dic/README.md) reúne el documento preliminar en LaTeX/PDF y los diagramas preparados para el correo.
+Las pruebas locales y AWS ya tienen resultados registrados. La restauración desde respaldos, el envío forzado a la DLQ y la capacidad bajo carga sostenida siguen fuera de lo demostrado. El envío del correo y los ensayos se completan cuando se registren sus comprobantes; su seguimiento está centralizado en la matriz.

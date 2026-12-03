@@ -283,7 +283,7 @@ En cada ronda concurrente completaron 33 transferencias de 30 y se rechazaron 17
 
 La prueba de interrupción partió de una transferencia en estado DEBITADA. Al detener el servicio de cuentas, la operación pasó a EN\_REVISION. Después de reiniciarlo, el proceso periódico de reconciliación llevó la transferencia a COMPLETADA y los saldos quedaron en 900 y 100, sin duplicar movimientos. Este resultado muestra que la información persistida permite retomar la operación cuando vuelve a estar disponible el servicio.
 
-El procedimiento y los resultados detallados se conservan en \archivo{docs/pm/PRUEBAS_ADICIONALES.md} y \archivo{docs/pm/validacion/}. La automatización se encuentra en \archivo{scripts/pruebas-integracion.py}. La recuperación del servicio evaluada aquí utiliza la base de datos existente; no equivale a restaurar los datos desde un respaldo.
+El procedimiento y los resultados detallados se conservan en \archivo{docs/pm/VALIDACION.md} y \archivo{docs/pm/validacion/}. La automatización se encuentra en \archivo{scripts/pruebas-integracion.py}. La recuperación del servicio evaluada aquí utiliza la base de datos existente; no equivale a restaurar los datos desde un respaldo.
 
 \subsection{Procedimiento reproducible y resultados de referencia}
 \begin{minipage}{\textwidth}
