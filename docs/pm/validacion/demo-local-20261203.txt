@@ -1,0 +1,203 @@
+
+==============================================================================
+== 0. Esperando que el sistema este listo en http://localhost:8080
+==============================================================================
+   OK  - gateway, cuentas-service y transferencias-service responden
+> POST /admin/fallas {"modo":"NINGUNA"}
+< HTTP 200 {"habilitadas":true,"modo":"NINGUNA","demoraMs":4000}
+> POST /admin/circuit-breakers/cuentasCreditos/reset 
+< HTTP 200 {"nombre":"cuentasCreditos","estado":"CLOSED","tasaFallas":-1.0,"llamadasFallidas":0,"llamadasExitosas":0,"llamadasRechazadas":0}
+
+==============================================================================
+== 1. Crear cuentas de prueba (titulares y montos ficticios)
+==============================================================================
+> POST /cuentas {"titular":"Cuenta Demo A","saldoInicial":100000}
+< HTTP 201 {"id":1,"titular":"Cuenta Demo A","saldo":100000.00,"estado":"ACTIVA","creadaEn":"2026-12-03T17:28:44.215757Z"}
+   OK  - HTTP 201
+> POST /cuentas {"titular":"Cuenta Demo B","saldoInicial":5000}
+< HTTP 201 {"id":2,"titular":"Cuenta Demo B","saldo":5000.00,"estado":"ACTIVA","creadaEn":"2026-12-03T17:28:44.412848Z"}
+   OK  - HTTP 201
+> POST /cuentas {"titular":"Cuenta Demo C","saldoInicial":0}
+< HTTP 201 {"id":3,"titular":"Cuenta Demo C","saldo":0.00,"estado":"ACTIVA","creadaEn":"2026-12-03T17:28:44.573998Z"}
+   OK  - HTTP 201
+   Cuentas creadas: A=1 B=2 C=3
+
+==============================================================================
+== 2. Saldos ANTES
+==============================================================================
+> GET /cuentas/1/saldo 
+< HTTP 200 {"cuentaId":1,"saldo":100000.00,"moneda":"CLP","estado":"ACTIVA"}
+> GET /cuentas/2/saldo 
+< HTTP 200 {"cuentaId":2,"saldo":5000.00,"moneda":"CLP","estado":"ACTIVA"}
+
+==============================================================================
+== 3. Validaciones (errores HTTP comprensibles)
+==============================================================================
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":-50}
+< HTTP 400 {"error":"VALIDACION","mensaje":"monto: debe ser un monto positivo","ruta":"/transferencias","correlationId":"demo-1796318924-5654","fecha":"2026-12-03T17:28:45.060788Z"}
+   OK  - HTTP 400
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":1,"monto":10}
+< HTTP 400 {"error":"MISMA_CUENTA","mensaje":"La cuenta origen y destino deben ser distintas","ruta":"/transferencias","correlationId":"demo-1796318925-31255","fecha":"2026-12-03T17:28:45.206744Z"}
+   OK  - HTTP 400
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":10}
+< HTTP 400 {"error":"IDEMPOTENCY_KEY_REQUERIDA","mensaje":"Debe enviar el header Idempotency-Key (maximo 100 caracteres), por ejemplo un UUID","ruta":"/transferencias","correlationId":"demo-1796318925-30241","fecha":"2026-12-03T17:28:45.314358Z"}
+   OK  - HTTP 400
+   OK  - error = IDEMPOTENCY_KEY_REQUERIDA
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":999999999,"monto":10}
+< HTTP 404 {"id":"9ccfbef3-9601-4b71-8c5f-08d2a2108072","idempotencyKey":"demo-1796318925441648400-13463","cuentaOrigen":1,"cuentaDestino":999999999,"monto":10,"estado":"RECHAZADA","codigoMotivo":"CUENTA_NO_EXISTE","motivo":"No existe la cuenta 999999999","correlationId":"demo-1796318925-10426","intentosRecuperacion":0}
+   OK  - HTTP 404
+   OK  - codigoMotivo = CUENTA_NO_EXISTE
+
+==============================================================================
+== 4. Transferencia EXITOSA: A -> B por 30.000
+==============================================================================
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":30000}
+< HTTP 201 {"id":"316dc60b-9792-4ae7-99c6-e14d76848944","idempotencyKey":"demo-1796318925831082100-28543","cuentaOrigen":1,"cuentaDestino":2,"monto":30000,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318925-15325","intentosRecuperacion":0}
+   OK  - HTTP 201
+   OK  - estado = COMPLETADA
+   Saldos DESPUES:
+   OK  - saldo cuenta 1 = 70000.00
+   OK  - saldo cuenta 2 = 35000.00
+
+==============================================================================
+== 5. Transferencia RECHAZADA por fondos insuficientes: B -> A por 999.999
+==============================================================================
+> POST /transferencias {"cuentaOrigen":2,"cuentaDestino":1,"monto":999999}
+< HTTP 422 {"id":"726b3db9-8440-4496-a75d-08518db672b7","idempotencyKey":"demo-1796318926411740800-32241","cuentaOrigen":2,"cuentaDestino":1,"monto":999999,"estado":"RECHAZADA","codigoMotivo":"FONDOS_INSUFICIENTES","motivo":"Saldo insuficiente en la cuenta 2 (disponible 35000.00, solicitado 999999)","correlationId":"demo-1796318926-31695","intentosRecuperacion":0}
+   OK  - HTTP 422
+   OK  - estado = RECHAZADA
+   OK  - codigoMotivo = FONDOS_INSUFICIENTES
+   OK  - saldo cuenta 2 = 35000.00
+
+==============================================================================
+== 6. DUPLICADO idempotente: se reenvia la transferencia del paso 4 con la MISMA Idempotency-Key
+==============================================================================
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":30000}
+< HTTP 201 {"id":"316dc60b-9792-4ae7-99c6-e14d76848944","idempotencyKey":"demo-1796318925831082100-28543","cuentaOrigen":1,"cuentaDestino":2,"monto":30000.00,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318925-15325","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:45.886775Z","actualizadaEn":"2026-12-03T17:28:45.938199Z"}
+   OK  - HTTP 201
+   OK  - misma transferencia 316dc60b-9792-4ae7-99c6-e14d76848944 devuelta (Idempotent-Replayed: true), sin mover dinero
+   OK  - saldo cuenta 1 = 70000.00
+   Misma key con OTRO monto -> conflicto:
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":1}
+< HTTP 409 {"error":"CONFLICTO_IDEMPOTENCIA","mensaje":"La Idempotency-Key ya se uso con datos distintos (transferencia 316dc60b-9792-4ae7-99c6-e14d76848944)","ruta":"/transferencias","correlationId":"demo-1796318927-7653","fecha":"2026-12-03T17:28:47.251925Z"}
+   OK  - HTTP 409
+
+==============================================================================
+== 7. Falla DEFINITIVA en el credito -> COMPENSACION (cuenta destino C bloqueada)
+==============================================================================
+> PUT /cuentas/3/estado {"estado":"BLOQUEADA"}
+< HTTP 200 {"id":3,"titular":"Cuenta Demo C","saldo":0.00,"estado":"BLOQUEADA","creadaEn":"2026-12-03T17:28:44.573998Z"}
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":3,"monto":1000}
+< HTTP 200 {"id":"75f7e720-4ade-4565-83f5-ebba3f1bd13e","idempotencyKey":"demo-1796318927522207700-14180","cuentaOrigen":1,"cuentaDestino":3,"monto":1000,"estado":"COMPENSADA","codigoMotivo":"CUENTA_BLOQUEADA","motivo":"Debito revertido en cuenta 1. Causa: La cuenta destino 3 esta bloqueada","correlationId":"demo-1796318927-22790","intentosRecuperacion":0}
+   OK  - HTTP 200
+   OK  - estado = COMPENSADA
+   OK  - codigoMotivo = CUENTA_BLOQUEADA
+   OK  - saldo cuenta 1 = 70000.00
+   OK  - saldo cuenta 3 = 0.00
+   Historial de la Saga compensada:
+> GET /transferencias/75f7e720-4ade-4565-83f5-ebba3f1bd13e/historial 
+< HTTP 200 [{"estado_nuevo":"PENDIENTE","detalle":"Transferencia recibida","fecha":"2026-12-03T17:28:47.593+00:00"},{"estado_anterior":"PENDIENTE","estado_nuevo":"DEBITADA","detalle":"Debito aplicado en cuenta 1","fecha":"2026-12-03T17:28:47.615+00:00"},{"estado_anterior":"DEBITADA","estado_nuevo":"COMPENSADA","detalle":"Debito revertido en cuenta 1. Causa: La cuenta destino 3 esta bloqueada","fecha":"2026-12-03T17:28:47.643+00:00"}]
+   Movimientos de la cuenta A (DEBITO + REVERSO de la misma transferencia):
+> GET /cuentas/1/movimientos 
+< HTTP 200 [{"id":4,"cuentaId":1,"transferenciaId":"75f7e720-4ade-4565-83f5-ebba3f1bd13e","tipo":"REVERSO","monto":1000.00,"saldoResultante":70000.00,"creadoEn":"2026-12-03T17:28:47.631809Z"},{"id":3,"cuentaId":1,"transferenciaId":"75f7e720-4ade-4565-83f5-ebba3f1bd13e","tipo":"DEBITO","monto":1000.00,"saldoResultante":69000.00,"creadoEn":"2026-12-03T17:28:47.609968Z"},{"id":1,"cuentaId":1,"transferenciaId":"316dc60b-9792-4ae7-99c6-e14d76848944","tipo":"DEBITO","monto":30000.00,"saldoResultante":70000.00,"creadoEn":"2026-12-03T17:28:45.912666Z"}]
+> PUT /cuentas/3/estado {"estado":"ACTIVA"}
+< HTTP 200 {"id":3,"titular":"Cuenta Demo C","saldo":0.00,"estado":"ACTIVA","creadaEn":"2026-12-03T17:28:44.573998Z"}
+
+==============================================================================
+== 8. TIMEOUT AMBIGUO -> se VERIFICA antes de compensar (credito lento 4 s, timeout 2 s, 3 reintentos)
+==============================================================================
+> POST /admin/circuit-breakers/cuentasCreditos/reset 
+< HTTP 200 {"nombre":"cuentasCreditos","estado":"CLOSED","tasaFallas":-1.0,"llamadasFallidas":0,"llamadasExitosas":0,"llamadasRechazadas":0}
+> POST /admin/fallas {"modo":"LENTO","demoraMs":4000}
+< HTTP 200 {"habilitadas":true,"modo":"LENTO","demoraMs":4000}
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":2000}
+< HTTP 201 {"id":"c99454c4-2fbb-460f-9011-7d3287b085d0","idempotencyKey":"demo-1796318928503594500-25030","cuentaOrigen":1,"cuentaDestino":2,"monto":2000,"estado":"COMPLETADA","codigoMotivo":"CONFIRMADA_TRAS_VERIFICAR","motivo":"El credito si se aplico (verificado despues del timeout); no se compensa","correlationId":"demo-1796318928-18155","intentosRecuperacion":0}
+   OK  - HTTP 201
+   OK  - estado = COMPLETADA
+   OK  - codigoMotivo = CONFIRMADA_TRAS_VERIFICAR
+> POST /admin/fallas {"modo":"NINGUNA"}
+< HTTP 200 {"habilitadas":true,"modo":"NINGUNA","demoraMs":4000}
+   OK  - saldo cuenta 1 = 68000.00
+   OK  - saldo cuenta 2 = 37000.00
+
+==============================================================================
+== 9. FALLA DE SERVICIO + CIRCUIT BREAKER (creditos responden 503)
+==============================================================================
+> POST /admin/circuit-breakers/cuentasCreditos/reset 
+< HTTP 200 {"nombre":"cuentasCreditos","estado":"CLOSED","tasaFallas":-1.0,"llamadasFallidas":0,"llamadasExitosas":0,"llamadasRechazadas":0}
+> POST /admin/fallas {"modo":"ERROR"}
+< HTTP 200 {"habilitadas":true,"modo":"ERROR","demoraMs":4000}
+   9a. Primera transferencia: 3 intentos fallidos (retry) -> verificacion -> compensacion
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":100}
+< HTTP 200 {"id":"505ef843-d852-4d4e-af61-e1dae0c61e1a","idempotencyKey":"demo-1796318941276145900-6733","cuentaOrigen":1,"cuentaDestino":2,"monto":100,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 1. Causa: El credito no se aplico tras los reintentos: cuentas-service respondio 503 al acreditar","correlationId":"demo-1796318941-3299","intentosRecuperacion":0}
+   OK  - estado = COMPENSADA
+   9b. Segunda transferencia: el circuito se ABRE
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":100}
+< HTTP 200 {"id":"5765a587-b689-436b-b11e-b899701f5000","idempotencyKey":"demo-1796318942466102200-27931","cuentaOrigen":1,"cuentaDestino":2,"monto":100,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 1. Causa: El credito no se aplico tras los reintentos: CircuitBreaker 'cuentasCreditos' is OPEN and does not permit further calls","correlationId":"demo-1796318942-2082","intentosRecuperacion":0}
+   OK  - estado = COMPENSADA
+> GET /admin/circuit-breakers 
+< HTTP 200 [{"nombre":"cuentas","estado":"CLOSED","tasaFallas":0.0,"llamadasFallidas":0,"llamadasExitosas":10,"llamadasRechazadas":0},{"nombre":"cuentasCreditos","estado":"OPEN","tasaFallas":100.0,"llamadasFallidas":4,"llamadasExitosas":0,"llamadasRechazadas":1}]
+   OK  - Circuit Breaker cuentasCreditos ABIERTO
+   9c. Con el circuito abierto la llamada falla RAPIDO (no espera timeouts) y se compensa
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":100}
+< HTTP 200 {"id":"5cc64d67-8ca0-493e-a906-1a3bda409a05","idempotencyKey":"demo-1796318943260415600-30363","cuentaOrigen":1,"cuentaDestino":2,"monto":100,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 1. Causa: El credito no se aplico tras los reintentos: CircuitBreaker 'cuentasCreditos' is OPEN and does not permit further calls","correlationId":"demo-1796318943-14779","intentosRecuperacion":0}
+   OK  - estado = COMPENSADA
+   duracion: 0 s
+   OK  - saldo cuenta 1 = 68000.00
+   9d. Se restablece el servicio y se espera la recuperacion del circuito (OPEN -> HALF_OPEN -> CLOSED)
+> POST /admin/fallas {"modo":"NINGUNA"}
+< HTTP 200 {"habilitadas":true,"modo":"NINGUNA","demoraMs":4000}
+   estado del circuito tras la espera: HALF_OPEN
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":500}
+< HTTP 201 {"id":"35acb590-3521-48da-b156-eeb6cc92f553","idempotencyKey":"demo-1796318960795285700-7516","cuentaOrigen":1,"cuentaDestino":2,"monto":500,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318960-7743","intentosRecuperacion":0}
+   OK  - HTTP 201
+   OK  - estado = COMPLETADA
+> POST /transferencias {"cuentaOrigen":1,"cuentaDestino":2,"monto":500}
+< HTTP 201 {"id":"eb85265b-7c1e-4994-a601-d2a60df9701c","idempotencyKey":"demo-1796318961078819400-12954","cuentaOrigen":1,"cuentaDestino":2,"monto":500,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318961-12486","intentosRecuperacion":0}
+   OK  - HTTP 201
+   OK  - estado = COMPLETADA
+   OK  - Circuit Breaker CERRADO nuevamente
+   OK  - saldo cuenta 1 = 67000.00
+   OK  - saldo cuenta 2 = 38000.00
+
+==============================================================================
+== 10. MENSAJERIA: evento publicado via Outbox en SQS y consumido por cuentas-service
+==============================================================================
+> GET /admin/outbox?transferenciaId=316dc60b-9792-4ae7-99c6-e14d76848944 
+< HTTP 200 [{"id":"7eb6b746-69d4-4471-90de-c52db6e666dd","agregado_id":"316dc60b-9792-4ae7-99c6-e14d76848944","tipo":"TransferenciaCompletada","creado_en":"2026-12-03T17:28:45.938+00:00","publicado_en":"2026-12-03T17:28:47.371+00:00","intentos":1}]
+> GET /notificaciones?transferenciaId=316dc60b-9792-4ae7-99c6-e14d76848944 
+< HTTP 200 [{"id":2,"event_id":"7eb6b746-69d4-4471-90de-c52db6e666dd","transferencia_id":"316dc60b-9792-4ae7-99c6-e14d76848944","tipo_evento":"TransferenciaCompletada","detalle":"Transferencia 316dc60b-9792-4ae7-99c6-e14d76848944 COMPLETADA: cuenta 1 -> cuenta 2, monto 30000","recibida_en":"2026-12-03T17:28:48.030+00:00"}]
+   OK  - evento TransferenciaCompletada recibido desde la cola
+   Se fuerza un REENVIO del mismo evento (simula entrega 'al menos una vez'):
+> POST /admin/outbox/7eb6b746-69d4-4471-90de-c52db6e666dd/republicar 
+< HTTP 200 {"eventId":"7eb6b746-69d4-4471-90de-c52db6e666dd","mensaje":"Evento marcado para reenvio; se publicara de nuevo en SQS"}
+> GET /notificaciones?transferenciaId=316dc60b-9792-4ae7-99c6-e14d76848944 
+< HTTP 200 [{"id":2,"event_id":"7eb6b746-69d4-4471-90de-c52db6e666dd","transferencia_id":"316dc60b-9792-4ae7-99c6-e14d76848944","tipo_evento":"TransferenciaCompletada","detalle":"Transferencia 316dc60b-9792-4ae7-99c6-e14d76848944 COMPLETADA: cuenta 1 -> cuenta 2, monto 30000","recibida_en":"2026-12-03T17:28:48.030+00:00"}]
+   OK  - el duplicado fue IGNORADO (sigue habiendo 1 notificacion)
+
+==============================================================================
+== 11. SEGURIDAD del punto de entrada unico
+==============================================================================
+> POST /cuentas/1/debitos {"transferenciaId":"316dc60b-9792-4ae7-99c6-e14d76848944","monto":1}
+< HTTP 403 {"error":"RUTA_INTERNA","mensaje":"Esta operacion solo puede invocarla transferencias-service"}
+   OK  - HTTP 403
+> GET /admin/fallas 
+< HTTP 401 {"error":"NO_AUTORIZADO","mensaje":"Se requiere X-Admin-Token valido"}
+   OK  - HTTP 401
+
+==============================================================================
+== 12. Historial y estado de una transferencia
+==============================================================================
+> GET /transferencias/316dc60b-9792-4ae7-99c6-e14d76848944 
+< HTTP 200 {"id":"316dc60b-9792-4ae7-99c6-e14d76848944","idempotencyKey":"demo-1796318925831082100-28543","cuentaOrigen":1,"cuentaDestino":2,"monto":30000.00,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318925-15325","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:45.886775Z","actualizadaEn":"2026-12-03T17:28:45.938199Z"}
+> GET /transferencias/316dc60b-9792-4ae7-99c6-e14d76848944/historial 
+< HTTP 200 [{"estado_nuevo":"PENDIENTE","detalle":"Transferencia recibida","fecha":"2026-12-03T17:28:45.886+00:00"},{"estado_anterior":"PENDIENTE","estado_nuevo":"DEBITADA","detalle":"Debito aplicado en cuenta 1","fecha":"2026-12-03T17:28:45.924+00:00"},{"estado_anterior":"DEBITADA","estado_nuevo":"COMPLETADA","detalle":"Credito aplicado en cuenta 2","fecha":"2026-12-03T17:28:45.938+00:00"}]
+> GET /transferencias?cuentaId=1&limite=20 
+< HTTP 200 [{"id":"eb85265b-7c1e-4994-a601-d2a60df9701c","idempotencyKey":"demo-1796318961078819400-12954","cuentaOrigen":1,"cuentaDestino":2,"monto":500.00,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318961-12486","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:29:21.135362Z","actualizadaEn":"2026-12-03T17:29:21.163492Z"},{"id":"35acb590-3521-48da-b156-eeb6cc92f553","idempotencyKey":"demo-1796318960795285700-7516","cuentaOrigen":1,"cuentaDestino":2,"monto":500.00,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318960-7743","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:29:20.860046Z","actualizadaEn":"2026-12-03T17:29:20.893951Z"},{"id":"5cc64d67-8ca0-493e-a906-1a3bda409a05","idempotencyKey":"demo-1796318943260415600-30363","cuentaOrigen":1,"cuentaDestino":2,"monto":100.00,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 1. Causa: El credito no se aplico tras los reintentos: CircuitBreaker 'cuentasCreditos' is OPEN and does not permit further calls","correlationId":"demo-1796318943-14779","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:29:03.31817Z","actualizadaEn":"2026-12-03T17:29:03.354081Z"},{"id":"5765a587-b689-436b-b11e-b899701f5000","idempotencyKey":"demo-1796318942466102200-27931","cuentaOrigen":1,"cuentaDestino":2,"monto":100.00,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 1. Causa: El credito no se aplico tras los reintentos: CircuitBreaker 'cuentasCreditos' is OPEN and does not permit further calls","correlationId":"demo-1796318942-2082","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:29:02.5234Z","actualizadaEn":"2026-12-03T17:29:02.865604Z"},{"id":"505ef843-d852-4d4e-af61-e1dae0c61e1a","idempotencyKey":"demo-1796318941276145900-6733","cuentaOrigen":1,"cuentaDestino":2,"monto":100.00,"estado":"COMPENSADA","codigoMotivo":"FALLA_SERVICIO_CUENTAS","motivo":"Debito revertido en cuenta 1. Causa: El credito no se aplico tras los reintentos: cuentas-service respondio 503 al acreditar","correlationId":"demo-1796318941-3299","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:29:01.332047Z","actualizadaEn":"2026-12-03T17:29:02.287336Z"},{"id":"c99454c4-2fbb-460f-9011-7d3287b085d0","idempotencyKey":"demo-1796318928503594500-25030","cuentaOrigen":1,"cuentaDestino":2,"monto":2000.00,"estado":"COMPLETADA","codigoMotivo":"CONFIRMADA_TRAS_VERIFICAR","motivo":"El credito si se aplico (verificado despues del timeout); no se compensa","correlationId":"demo-1796318928-18155","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:48.559219Z","actualizadaEn":"2026-12-03T17:28:55.583216Z"},{"id":"75f7e720-4ade-4565-83f5-ebba3f1bd13e","idempotencyKey":"demo-1796318927522207700-14180","cuentaOrigen":1,"cuentaDestino":3,"monto":1000.00,"estado":"COMPENSADA","codigoMotivo":"CUENTA_BLOQUEADA","motivo":"Debito revertido en cuenta 1. Causa: La cuenta destino 3 esta bloqueada","correlationId":"demo-1796318927-22790","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:47.593062Z","actualizadaEn":"2026-12-03T17:28:47.643011Z"},{"id":"726b3db9-8440-4496-a75d-08518db672b7","idempotencyKey":"demo-1796318926411740800-32241","cuentaOrigen":2,"cuentaDestino":1,"monto":999999.00,"estado":"RECHAZADA","codigoMotivo":"FONDOS_INSUFICIENTES","motivo":"Saldo insuficiente en la cuenta 2 (disponible 35000.00, solicitado 999999)","correlationId":"demo-1796318926-31695","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:46.468047Z","actualizadaEn":"2026-12-03T17:28:46.492754Z"},{"id":"316dc60b-9792-4ae7-99c6-e14d76848944","idempotencyKey":"demo-1796318925831082100-28543","cuentaOrigen":1,"cuentaDestino":2,"monto":30000.00,"estado":"COMPLETADA","motivo":"Credito aplicado en cuenta 2","correlationId":"demo-1796318925-15325","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:45.886775Z","actualizadaEn":"2026-12-03T17:28:45.938199Z"},{"id":"9ccfbef3-9601-4b71-8c5f-08d2a2108072","idempotencyKey":"demo-1796318925441648400-13463","cuentaOrigen":1,"cuentaDestino":999999999,"monto":10.00,"estado":"RECHAZADA","codigoMotivo":"CUENTA_NO_EXISTE","motivo":"No existe la cuenta 999999999","correlationId":"demo-1796318925-10426","intentosRecuperacion":0,"creadaEn":"2026-12-03T17:28:45.506248Z","actualizadaEn":"2026-12-03T17:28:45.610168Z"}]
+
+==============================================================================
+== RESULTADO
+==============================================================================
+Log guardado en evidencias/demo-20261203-142842.log
+Para ver los logs de seguimiento:  docker compose logs transferencias cuentas | grep -E 'SAGA|OUTBOX|Evento|DUPLICADO'
+TODAS LAS VERIFICACIONES PASARON
