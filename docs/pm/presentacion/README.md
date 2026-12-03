@@ -13,7 +13,7 @@ La presentación comercial y técnica preliminar del Equipo Alan Turing resume e
 | 1–5 | Portada, introducción, propuesta de valor, objetivos y tecnología |
 | 6–9 | Arquitectura, transferencia exitosa, datos y API |
 | 10–12 | Saga, resiliencia y notificaciones |
-| 13–14 | Infraestructura y controles de seguridad AWS |
+| 13–14 | Infraestructura AWS y prueba de permisos IAM |
 | 15–18 | Método de evaluación, resultados funcionales, concurrencia y recuperación |
 | 19–20 | Limitaciones y conclusiones |
 
