@@ -46,7 +46,7 @@ Flujo del tablero: Backlog → Todo → In progress → In review → Done. Para
 | #3 | BORRADOR_CORREO.md + arquitectura D2 exportada | Revisar destinatario y enviar desde correo institucional; guardar comprobante |
 | #4 | Este plan, plantilla de acta y control de participación | Acordar hora; realizar seguimiento real y registrar acuerdos/evidencias |
 | #5 | docs/RIESGOS.md | Revisión continua; la creación del registro satisface el entregable inicial |
-| #6 | Informe LaTeX compilable con todas las secciones | Adjuntar evidencias integradas/AWS y respaldos; validación de cada rol |
+| #6 | Informe LaTeX/PDF integrado y compilado con todas las secciones; issue completado | Incorporar futuras evidencias AWS y respaldo conforme avancen los responsables |
 | #7 | Presentación, guion, preguntas y Plan B | Ejecutar dos ensayos completos y grabar respaldo real |
 
 ## Participación verificable

@@ -1,0 +1,153 @@
+{
+  "run": "integracion-444a6cab92d0",
+  "date_utc": "2026-12-03T17:45:04.552986+00:00",
+  "base_url": "http://localhost:8080",
+  "results": [
+    {
+      "test": "concurrent_funds_3x50",
+      "result": "PASS",
+      "seconds": 3.17,
+      "details": [
+        {
+          "source": 4,
+          "destination": 5,
+          "requests": 50,
+          "workers": 12,
+          "completed": 33,
+          "insufficient_funds": 17,
+          "balances": [
+            10,
+            990
+          ],
+          "total": 1000
+        },
+        {
+          "source": 6,
+          "destination": 7,
+          "requests": 50,
+          "workers": 12,
+          "completed": 33,
+          "insufficient_funds": 17,
+          "balances": [
+            10,
+            990
+          ],
+          "total": 1000
+        },
+        {
+          "source": 8,
+          "destination": 9,
+          "requests": 50,
+          "workers": 12,
+          "completed": 33,
+          "insufficient_funds": 17,
+          "balances": [
+            10,
+            990
+          ],
+          "total": 1000
+        }
+      ]
+    },
+    {
+      "test": "same_key_32_parallel",
+      "result": "PASS",
+      "seconds": 16.61,
+      "details": {
+        "requests": 32,
+        "workers": 16,
+        "unique_transfer_ids": 1,
+        "source": 10,
+        "destination": 11,
+        "balances": [
+          900,
+          100
+        ],
+        "notification_count": 1,
+        "http_counts": {
+          "202": 14,
+          "201": 18
+        }
+      }
+    },
+    {
+      "test": "same_key_different_payload_parallel",
+      "result": "PASS",
+      "seconds": 0.17,
+      "details": {
+        "source": 12,
+        "destination": 13,
+        "http_counts": {
+          "201": 1,
+          "409": 1
+        },
+        "accepted_amount": 100,
+        "total": 1000
+      }
+    },
+    {
+      "test": "schema_isolation",
+      "result": "PASS",
+      "seconds": 1.34,
+      "details": [
+        {
+          "user": "cuentas_app",
+          "table": "cuentas.cuentas",
+          "access": "allowed"
+        },
+        {
+          "user": "transferencias_app",
+          "table": "transferencias.transferencias",
+          "access": "allowed"
+        },
+        {
+          "user": "cuentas_app",
+          "table": "transferencias.transferencias",
+          "access": "denied",
+          "error": "ERROR:  permission denied for schema transferencias\nLINE 1: SELECT count(*) FROM transferencias.transferencias\n                             ^"
+        },
+        {
+          "user": "transferencias_app",
+          "table": "cuentas.cuentas",
+          "access": "denied",
+          "error": "ERROR:  permission denied for schema cuentas\nLINE 1: SELECT count(*) FROM cuentas.cuentas\n                             ^"
+        }
+      ]
+    },
+    {
+      "test": "database_nonnegative_constraint",
+      "result": "PASS",
+      "seconds": 0.33,
+      "details": {
+        "account": 14,
+        "attempted_balance": -1,
+        "balance_after": 50,
+        "constraint": "ck_cuentas_saldo_no_negativo",
+        "rejected": true
+      }
+    },
+    {
+      "test": "recovery_after_cuentas_restart",
+      "result": "PASS",
+      "seconds": 34.27,
+      "details": {
+        "source": 15,
+        "destination": 16,
+        "transfer_id": "e72ee864-8f04-4b94-8cec-950bf8381647",
+        "observed_before_stop": "DEBITADA",
+        "response_while_down": "EN_REVISION",
+        "final_state": "COMPLETADA",
+        "final_reason": null,
+        "balances": [
+          900,
+          100
+        ],
+        "total": 1000
+      }
+    }
+  ],
+  "passed": 6,
+  "failed": 0,
+  "application_base_revision": "e618abb",
+  "test_script_sha256": "9db78747f9f89d1e38001a5c7c2443ba433c6a36540b17ed8dec6f68ab34d3ab"
+}

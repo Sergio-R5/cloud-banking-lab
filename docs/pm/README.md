@@ -16,6 +16,8 @@ PM: **Ulises Estepa (@HectorEstepa)**. Preparación documental del 3 de diciembr
 
 La [demo local del issue #2](VALIDACION_LOCAL.md) terminó con 48 verificaciones correctas, salida 0 y log íntegro. Se ejecutó en el PC de Ulises con Docker Desktop y ElasticMQ.
 
+También ejecuté [seis pruebas adicionales de integración y once unitarias locales](PRUEBAS_ADICIONALES.md), todas aprobadas.
+
 ## Uso inmediato
 
 1. Revisar y enviar el correo desde la cuenta institucional, conservando comprobante. El paquete no envía correo.
@@ -24,6 +26,6 @@ La [demo local del issue #2](VALIDACION_LOCAL.md) terminó con 48 verificaciones
 4. Realizar los dos ensayos completos, medir tiempos, grabar el Plan B y actualizar la diapositiva 9 con resultados reales.
 5. Actualizar la versión final del informe y presentación antes del 11-dic.
 
-El registro de riesgos satisface el artefacto inicial de #5. #3, #4, #6 y #7 conservan acciones pendientes. Un PR de documentos no acredita envío, reunión, ensayo ni despliegue.
+Los issues #5 (riesgos) y #6 (informe consolidado) están completados. #3, #4 y #7 conservan acciones de coordinación y ensayos. Un PR de documentos no acredita envío, reunión, ensayo ni despliegue.
 
 La presentación tiene notas para el expositor y fuentes. Es un borrador: la diapositiva 9 señala evidencias faltantes. Los diagramas insertados se editan en D2 y se reemplazan tras exportarlos. Los tiempos del guion son objetivos que deben ajustarse con ensayos reales.
