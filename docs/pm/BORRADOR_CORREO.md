@@ -20,7 +20,7 @@ Seleccionamos **Java con Spring Boot**, con microservicios en contenedores, por 
 
 La API ya permite crear cuentas, consultar saldos y movimientos, solicitar transferencias y revisar su historial. Se validaron localmente **48 verificaciones funcionales, 11 pruebas unitarias y 6 escenarios adicionales**, todos aprobados. La mensajería local utiliza ElasticMQ como emulador de SQS.
 
-Adjuntamos la planificación y distribución de responsabilidades, los diagramas de arquitectura AWS y datos, el diseño de seguridad y la presentación comercial y técnica preliminar. La infraestructura definida contempla VPC, EC2, IAM, SSM, SQS, S3 y CloudWatch; PostgreSQL utiliza esquemas y usuarios separados. La validación operativa en AWS y la restauración desde respaldos corresponden a las siguientes actividades y no se incluyen entre los resultados locales aprobados.
+Adjuntamos la planificación y distribución de responsabilidades, los diagramas de arquitectura AWS y datos, el diseño de seguridad y la presentación comercial y técnica preliminar. La infraestructura definida contempla VPC, EC2, IAM, SSM, SQS, S3 y CloudWatch; PostgreSQL utiliza esquemas y usuarios separados. Además de las pruebas locales, el área de Seguridad publicó la demostración en EC2 con Amazon SQS real: 48 verificaciones aprobadas y 7 de 7 comprobaciones de permisos IAM. Se adjuntan los registros publicados con identificadores enmascarados. La restauración desde respaldos continúa como validación pendiente.
 
 Repositorio: https://github.com/Sergio-R5/cloud-banking-lab
 
@@ -31,7 +31,7 @@ Documentación y avance de integración: https://github.com/Sergio-R5/cloud-bank
 1. `01_Avance_preliminar_Equipo_Alan_Turing.pdf`: integrantes, responsabilidades, propuesta de valor, justificación tecnológica, avances y planificación.
 2. `02_Diagramas_Cloud_Banking_Lab.pdf`: arquitectura lógica, arquitectura AWS, modelo de datos y flujo Saga.
 3. `03_Presentacion_preliminar.pdf`: presentación comercial y técnica.
-4. `04_Evidencias_locales.zip`: resultados y registros de las pruebas de implementación.
+4. `04_Evidencias_implementacion.zip`: resultados y registros de las pruebas locales y de la validación AWS aportada por Seguridad.
 
 Quedamos atentos a sus observaciones para orientar la siguiente etapa del proyecto.
 

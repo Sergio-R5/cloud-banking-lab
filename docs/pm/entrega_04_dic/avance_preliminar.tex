@@ -74,7 +74,7 @@ La repetición con la misma clave y contenido devuelve la operación existente. 
 
 \newpage
 \section*{5. Arquitectura AWS y seguridad}
-Los diagramas adjuntos representan la infraestructura definida en CloudFormation. La ejecución operativa en AWS debe validarse de forma independiente de las pruebas locales.
+Los diagramas adjuntos representan la infraestructura definida en CloudFormation. El área de Seguridad publicó registros de su despliegue y validación en AWS, incluyendo la demostración con SQS real, permisos IAM y revisión de controles de infraestructura.
 
 \begin{tabularx}{\textwidth}{@{}p{3.4cm}X@{}}\toprule
 Componente & Diseño definido \\ \midrule
@@ -85,7 +85,7 @@ SQS y DLQ & Colas cifradas para eventos y mensajes con fallas reiteradas. \\
 S3 y CloudWatch & Bucket privado de evidencias con política TLS; logs por contenedor y correlación de solicitudes mediante cid. \\ \bottomrule
 \end{tabularx}
 
-Los controles del gateway bloquean rutas internas y exigen token en administración. La entrada de la aplicación utiliza HTTP y no incorpora autenticación de clientes bancarios, de acuerdo con su alcance académico. La evaluación de permisos IAM, red, logs y privacidad del almacenamiento requiere comprobar los recursos desplegados.
+Los controles del gateway bloquean rutas internas y exigen token en administración. La entrada de la aplicación utiliza HTTP y no incorpora autenticación de clientes bancarios, de acuerdo con su alcance académico. Las evidencias publicadas por Seguridad incluyen permisos IAM, red, logs y privacidad del almacenamiento sobre los recursos desplegados.
 
 \section*{6. Diseño de base de datos}
 PostgreSQL mantiene dos esquemas con usuarios separados. El servicio de Cuentas almacena cuentas, movimientos y notificaciones; Transferencias almacena operaciones, historial y outbox. Los servicios se coordinan mediante API y eventos, sin escribir directamente en las tablas ajenas.
@@ -101,7 +101,7 @@ La recuperación de un servicio se probó conservando la base existente. La pol�
 \begin{tabularx}{\textwidth}{@{}p{2cm}p{3cm}X@{}}\toprule
 Hito & Responsable & Resultado esperado \\ \midrule
 4-dic & PM + todos & Entregar avance, diagramas, justificación, evidencias locales y presentación preliminar. \\
-5--7 dic & Dev, Security y DB & Integrar evidencia operativa de AWS, revisar permisos y logs, y completar respaldo y restauración. \\
+5--7 dic & Dev, Security y DB & Consolidar los registros AWS publicados, revisar observaciones y completar respaldo y restauración. \\
 6 y 9 dic & Todos & Ensayos propuestos de exposición y demostración; medir tiempos y resolver observaciones. \\
 8--10 dic & PM + todos & Revisión cruzada del informe, evidencias, presentación y versión de entrega. \\
 11-dic & Todos & Entrega final y defensa según pauta. \\ \bottomrule
@@ -118,7 +118,7 @@ Las fechas de trabajo y ensayos son planificación propuesta, sujeta a coordinac
 
 Las tres rondas de 50 solicitudes concurrentes conservaron el total de 1000. Las 32 solicitudes paralelas con la misma clave generaron una sola transferencia. Tras detener y reiniciar Cuentas, una transferencia en revisión terminó como COMPLETADA sin duplicar movimientos.
 
-Estas evidencias corresponden a Docker, PostgreSQL y ElasticMQ locales. El paquete incluye los registros originales y resultados estructurados. No se atribuyen estos resultados a un despliegue AWS ni a una restauración desde respaldo.
+Además, la demostración en AWS aportada por Seguridad obtuvo \textbf{48 verificaciones aprobadas con Amazon SQS real}; la prueba IAM confirmó \textbf{7 de 7 resultados esperados}, con dos acciones permitidas y cinco denegadas. El paquete separa estos registros de los resultados locales. La restauración desde respaldos continúa pendiente.
 
 \section*{9. Material de entrega}
 Se acompañan los diagramas y una presentación comercial y técnica preliminar que explica el problema, el valor educativo, las decisiones tecnológicas, el funcionamiento y los resultados.

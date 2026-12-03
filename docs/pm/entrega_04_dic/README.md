@@ -7,7 +7,7 @@ Material preparado según la comunicación del profesor. El envío debe realizar
 1. [Avance preliminar](avance_preliminar.pdf): integrantes y roles, responsabilidades, problema y propuesta de valor, justificación tecnológica, API, seguridad, base de datos, planificación y resultados locales.
 2. [Diagramas](diagramas.pdf): arquitectura AWS, arquitectura lógica, modelo de datos y Saga. Elaborados con D2 de Terrastruct; [fuentes e imágenes](../../diagramas/README.md).
 3. [Presentación comercial y técnica](../presentacion/presentacion.pdf), con [PowerPoint editable](../presentacion/presentacion.pptx).
-4. Evidencias locales: registros de [demo](../validacion/demo-local-20261203.txt), [Maven](../validacion/mvn-verify-local-20261203.txt), [escenarios adicionales](../validacion/pruebas-adicionales-20261203.json) y [recuperación](../validacion/recuperacion-local-20261203.txt).
+4. Evidencias locales: registros de [demo](../validacion/demo-local-20261203.txt), [Maven](../validacion/mvn-verify-local-20261203.txt), [escenarios adicionales](../validacion/pruebas-adicionales-20261203.json) y [recuperación](../validacion/recuperacion-local-20261203.txt). Se adjuntan además las [evidencias AWS publicadas por Seguridad](https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/evidencias-aws): demo 48/48, permisos IAM 7/7 y controles de infraestructura.
 
 Texto del mensaje: [correo institucional](../BORRADOR_CORREO.md).
 
@@ -33,4 +33,4 @@ tectonic avance_preliminar.tex
 tectonic diagramas.tex
 ```
 
-Para los diagramas se requieren los PNG de `../../diagramas/`. Conservar la estructura `docs/` al subir a Overleaf o mover las fuentes. Las fechas de ensayos y trabajo posterior son propuestas por coordinar; los resultados experimentales corresponden al entorno local con ElasticMQ.
+Para los diagramas se requieren los PNG de `../../diagramas/`. Conservar la estructura `docs/` al subir a Overleaf o mover las fuentes. Las fechas de ensayos y trabajo posterior son propuestas por coordinar; los registros distinguen pruebas locales con ElasticMQ y validación AWS con Amazon SQS real.
