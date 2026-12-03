@@ -1,21 +1,21 @@
 # Presentación Cloud Banking Lab
 
-La presentación es un resumen del informe técnico. Sus 18 diapositivas explican el laboratorio desde su propósito hasta los resultados de la evaluación, con el diseño AWS minimalista.
+La presentación comercial y técnica preliminar del Equipo Alan Turing resume el informe. Sus 20 diapositivas explican el problema, el valor educativo, la selección tecnológica, el funcionamiento y los resultados, con el diseño AWS minimalista.
 
 - [PowerPoint editable](presentacion.pptx): textos, formas y notas del expositor.
 - [PDF para compartir](presentacion.pdf): conserva la apariencia sin depender de las fuentes instaladas.
-- [Arquitectura en D2 de Terrastruct](../../diagramas/presentacion_arquitectura.d2) y [SVG](../../diagramas/presentacion_arquitectura.svg): fuentes del diagrama de la diapositiva 4. En el PowerPoint se inserta un PNG incrustado, sin enlaces externos ni versiones SVG alternativas.
+- [Arquitectura en D2 de Terrastruct](../../diagramas/presentacion_arquitectura.d2) y [SVG](../../diagramas/presentacion_arquitectura.svg): fuentes del diagrama de la diapositiva 6. En el PowerPoint se inserta un PNG incrustado, sin enlaces externos ni versiones SVG alternativas.
 
 ## Secuencia
 
 | Diapositivas | Contenido |
 |---|---|
-| 1–3 | Portada, introducción y objetivos |
-| 4–7 | Arquitectura, transferencia exitosa, datos y API |
-| 8–10 | Saga, resiliencia y notificaciones |
-| 11–12 | Infraestructura y controles de seguridad AWS |
-| 13–16 | Método de evaluación, resultados funcionales, concurrencia y recuperación |
-| 17–18 | Limitaciones y conclusiones |
+| 1–5 | Portada, introducción, propuesta de valor, objetivos y tecnología |
+| 6–9 | Arquitectura, transferencia exitosa, datos y API |
+| 10–12 | Saga, resiliencia y notificaciones |
+| 13–14 | Infraestructura y controles de seguridad AWS |
+| 15–18 | Método de evaluación, resultados funcionales, concurrencia y recuperación |
+| 19–20 | Limitaciones y conclusiones |
 
 La paleta usa azul #232F3E, naranja #FF9900, blanco y gris claro. Las fuentes son Inter y JetBrains Mono; si el equipo no las tiene, se pueden instalar desde sus distribuciones oficiales: [Inter](https://github.com/rsms/inter/releases/tag/v4.1) y [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
 

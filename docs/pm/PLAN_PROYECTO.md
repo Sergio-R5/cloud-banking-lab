@@ -1,6 +1,6 @@
 # Plan de proyecto y seguimiento PM
 
-Corte: 03-12-2026 (America/Santiago). PM: Ulises Estepa (@HectorEstepa).
+Corte: 03-12-2026 (America/Santiago). Equipo: Alan Turing. PM: Ulises Estepa (@HectorEstepa).
 Fuente: pauta UTEM y repositorio, revisión base `d2ec67dcc36668d7d7e5342c8194cb3899e87ece`.
 
 ## Alcance y responsables
@@ -20,7 +20,7 @@ Simulador académico de transferencias ficticias con cuentas, saldos, historial,
 |---|---|---|---|
 | 27-nov | Hito 1 de la pauta | PM | Vencido; envío no acreditado. Preparar actualización inmediata con roles, alcance y diagrama |
 | 03-dic | Revisar paquete PM y confirmar hora de coordinación | PM | Correo y diagrama preparados; confirmar envío real |
-| 04-dic | Hito 2: integración y pruebas de fallas | Todos | main reproducible; demo con éxito, rechazo, compensación y CB; registrar fallas sin ocultarlas |
+| 04-dic | Avance comercial y técnico solicitado por el profesor | Todos + integración PM | Nombre y roles, arquitectura AWS, responsabilidades, justificación tecnológica, API, seguridad/BD, evidencias y presentación. Material consolidado en entrega_04_dic/ |
 | 05-dic | Integrar evidencias de Backend/Security/Database | Cada rol + PM | Fuentes, fecha, revisión Git, ambiente y resultado identificados |
 | 06-dic | Ensayo 1 completo propuesto | Todos | Cronometrar 10 min + 5 min preguntas; completar acta y acciones |
 | 07-dic | Corregir pendientes de ensayo y completar informe | Cada rol | Resolver fallas prioritarias y validar restauración e IAM |
