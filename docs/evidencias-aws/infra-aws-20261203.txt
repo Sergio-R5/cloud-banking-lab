@@ -1,0 +1,121 @@
+Evidencias de infraestructura AWS - Cloud Banking Lab - 2026-12-03 22:11 UTC
+Generado con infra/aws/recolectar-evidencias.sh en AWS CloudShell. ID de cuenta y nombre del bucket enmascarados.
+
+==================== Stack CloudFormation ====================
+cloud-banking | CREATE_COMPLETE | creado 2026-11-28T20:41:33+00:00
+
+==================== Recursos del stack (18) ====================
+AsociacionSubredPublica  AWS::EC2::SubnetRouteTableAssociation  CREATE_COMPLETE
+BucketEvidencias         AWS::S3::Bucket                        CREATE_COMPLETE
+Cola                     AWS::SQS::Queue                        CREATE_COMPLETE
+ColaDlq                  AWS::SQS::Queue                        CREATE_COMPLETE
+GrupoLogs                AWS::Logs::LogGroup                    CREATE_COMPLETE
+Instancia                AWS::EC2::Instance                     CREATE_COMPLETE
+InternetGateway          AWS::EC2::InternetGateway              CREATE_COMPLETE
+PerfilInstancia          AWS::IAM::InstanceProfile              CREATE_COMPLETE
+PlantillaLanzamiento     AWS::EC2::LaunchTemplate               CREATE_COMPLETE
+PoliticaBucketSoloTls    AWS::S3::BucketPolicy                  CREATE_COMPLETE
+RolEc2                   AWS::IAM::Role                         CREATE_COMPLETE
+RutaInternet             AWS::EC2::Route                        CREATE_COMPLETE
+SgAplicacion             AWS::EC2::SecurityGroup                CREATE_COMPLETE
+SubredPrivada            AWS::EC2::Subnet                       CREATE_COMPLETE
+SubredPublica            AWS::EC2::Subnet                       CREATE_COMPLETE
+TablaRutasPublica        AWS::EC2::RouteTable                   CREATE_COMPLETE
+Vpc                      AWS::EC2::VPC                          CREATE_COMPLETE
+VpcGateway               AWS::EC2::VPCGatewayAttachment         CREATE_COMPLETE
+
+==================== EC2 (IMDSv2, perfil IAM, disco cifrado) ====================
+Tipo       t3.small
+Estado     running
+IMDSv2     required
+HopLimit   2
+PerfilIAM  arn:aws:iam::XXXXXXXXXXXX:instance-profile/cloud-banking-ec2-perfil
+LlavePEM   None            <- sin llave SSH asociada
+Volumen    20 GB gp3, Cifrado = True
+
+==================== Security Group: reglas de entrada (solo 80, sin 22) ====================
+Protocolo tcp | Desde 80 | Hasta 80 | Origen 0.0.0.0/0
+
+==================== Security Group: reglas de salida ====================
+Protocolo tcp | Desde 80  | Hasta 80  | Destino 0.0.0.0/0
+Protocolo tcp | Desde 443 | Hasta 443 | Destino 0.0.0.0/0
+
+==================== Rol IAM de la EC2: politicas ====================
+Administrada: AmazonSSMManagedInstanceCore
+Inline CloudBankingMinimoPrivilegio:
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UsarSoloLaColaDelProyecto",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility",
+                 "sqs:GetQueueUrl", "sqs:GetQueueAttributes"],
+      "Resource": "arn:aws:sqs:us-east-1:XXXXXXXXXXXX:transferencias-eventos"
+    },
+    {
+      "Sid": "LeerSoloSecretosDelProyecto",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:us-east-1:XXXXXXXXXXXX:parameter/cloud-banking/*"
+    },
+    {
+      "Sid": "EscribirLogsDelProyecto",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": "arn:aws:logs:us-east-1:XXXXXXXXXXXX:log-group:/cloud-banking/app:*"
+    },
+    {
+      "Sid": "GuardarEvidencias",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject"],
+      "Resource": "arn:aws:s3:::<bucket-evidencias>/*"
+    },
+    {
+      "Sid": "ListarBucketEvidencias",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<bucket-evidencias>"
+    }
+  ]
+}
+
+==================== SQS: cifrado, DLQ y mensajes ====================
+SqsManagedSseEnabled        true
+RedrivePolicy               {"deadLetterTargetArn":"arn:aws:sqs:us-east-1:XXXXXXXXXXXX:transferencias-eventos-dlq","maxReceiveCount":5}
+VisibilityTimeout           30
+MessageRetentionPeriod      345600   (4 dias)
+ApproximateNumberOfMessages 0        (todos los eventos fueron consumidos)
+
+==================== Secretos en SSM Parameter Store (solo nombres y tipo, NUNCA valores) ====================
+/cloud-banking/admin-token                   SecureString
+/cloud-banking/db/admin-password             SecureString
+/cloud-banking/db/cuentas-password           SecureString
+/cloud-banking/db/transferencias-password    SecureString
+
+==================== S3 de evidencias: bloqueo de acceso publico y cifrado ====================
+BlockPublicAcls true | IgnorePublicAcls true | BlockPublicPolicy true | RestrictPublicBuckets true
+SSEAlgorithm AES256
+(Ademas: politica del bucket que deniega cualquier acceso sin TLS)
+
+==================== CloudWatch Logs: grupo, retencion y streams por servicio ====================
+/cloud-banking/app   retencion 7 dias
+streams: cuentas-service  gateway  postgres  transferencias-service
+
+==================== CloudWatch Logs: ejemplo de seguimiento (SAGA / OUTBOX) ====================
+transferencias-service 20:48:47.768 INFO [transferencias] [cid=demo-1795898927-32159] c.u.c.t.s.TransicionServicio - SAGA tx=72a07f66-2a3f-4dd7-b9ba-7cf96a35c324 creada en estado PENDIENTE (1 -> 2, monto 30000)
+transferencias-service 20:48:47.886 INFO [transferencias] [cid=demo-1795898927-32159] c.u.c.t.s.TransicionServicio - SAGA tx=72a07f66-2a3f-4dd7-b9ba-7cf96a35c324 PENDIENTE -> DEBITADA | Debito aplicado en cuenta 1
+transferencias-service 20:48:47.916 INFO [transferencias] [cid=demo-1795898927-32159] c.u.c.t.s.TransicionServicio - SAGA tx=72a07f66-2a3f-4dd7-b9ba-7cf96a35c324 DEBITADA -> COMPLETADA | Credito aplicado en cuenta 2
+transferencias-service 20:48:48.057 INFO [transferencias] [cid=demo-1795898928-18919] c.u.c.t.s.TransicionServicio - SAGA tx=2c7f58c6-8bfa-4ad0-8cf5-e853bce070c1 creada en estado PENDIENTE (2 -> 1, monto 999999)
+transferencias-service 20:48:48.142 INFO [transferencias] [cid=demo-1795898928-18919] c.u.c.t.s.TransicionServicio - SAGA tx=2c7f58c6-8bfa-4ad0-8cf5-e853bce070c1 PENDIENTE -> RECHAZADA | Saldo insuficiente en la cuenta 2 (disponible 35000.00, solicitado 999999)
+transferencias-service 20:48:48.383 INFO [transferencias] [cid=demo-1795898928-23038] c.u.c.t.s.TransicionServicio - SAGA tx=6d93335a-347b-4b9a-a3a2-7e21912bc1a4 creada en estado PENDIENTE (1 -> 3, monto 1000)
+transferencias-service 20:48:48.438 INFO [transferencias] [cid=demo-1795898928-23038] c.u.c.t.s.TransicionServicio - SAGA tx=6d93335a-347b-4b9a-a3a2-7e21912bc1a4 PENDIENTE -> DEBITADA | Debito aplicado en cuenta 1
+transferencias-service 20:48:48.473 WARN [transferencias] [cid=demo-1795898928-23038] c.u.c.t.s.SagaOrquestador - SAGA tx=6d93335a-347b-4b9a-a3a2-7e21912bc1a4 credito RECHAZADO definitivamente (CUENTA_BLOQUEADA): se compensa
+transferencias-service 20:48:48.509 INFO [transferencias] [cid=demo-1795898928-23038] c.u.c.t.s.TransicionServicio - SAGA tx=6d93335a-347b-4b9a-a3a2-7e21912bc1a4 DEBITADA -> COMPENSADA | Debito revertido en cuenta 1. Causa: La cuenta destino 3 esta bloqueada
+transferencias-service 20:48:49.650 INFO [transferencias] [cid=] c.u.c.t.o.OutboxPublicador - OUTBOX evento TransferenciaCompletada (0201f212-6cb8-4d88-bcdb-e93c8fbf064b) publicado en SQS messageId=2b66dd6f-c170-4b83-aff8-bd8917aa2aed
+(consulta "filter-log-events DUPLICADO" del 2026-11-28 sobre el mismo grupo de logs:)
+cuentas-service        20:49:28.941 INFO [cuentas] [cid=demo-1795898927-32159] c.u.c.c.i.ConsumidorEventos - Evento DUPLICADO ignorado (eventId=0201f212-6cb8-4d88-bcdb-e93c8fbf064b)
+
+==================== AWS Budget ====================
+cloud-banking-lab-mensual  10.0 USD  MONTHLY
+Alertas: ACTUAL > 50 %, ACTUAL > 80 %, FORECASTED > 100 %

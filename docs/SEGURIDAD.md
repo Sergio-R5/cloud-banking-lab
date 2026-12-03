@@ -101,3 +101,7 @@ fields @timestamp, @logStream, @message
 | **Sin** NAT Gateway, ALB ni RDS | — | Evitados a propósito (son los recursos más caros) |
 
 Todo se elimina con `bash infra/aws/eliminar.sh`. Recomendado: un AWS Budget con alerta de USD 5.
+
+## 7. Evidencias de validación en AWS
+
+Resultados reales sobre la infraestructura desplegada (demo 48/48 con SQS real, IAM 7/7, CloudTrail, CloudWatch, S3, Budget): **[docs/evidencias-aws/](evidencias-aws/README.md)**.
