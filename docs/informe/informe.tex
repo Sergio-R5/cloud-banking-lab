@@ -257,11 +257,13 @@ El 3 de diciembre de 2026, entre 14:28:42 y 14:29:34 (America/Santiago), se leva
 El log íntegro y su resumen están en \archivo{docs/pm/validacion/}; el procedimiento y el alcance se registran en \archivo{docs/pm/VALIDACION_LOCAL.md}. Se usó ElasticMQ local, por lo que esta evidencia no acredita SQS real ni despliegue AWS. Es una ejecución asistida en este PC, no los dos ensayos del equipo ni la ejecución personal de los demás integrantes.
 
 \subsection{Procedimiento reproducible y resultados de referencia}
+\begin{minipage}{\textwidth}
 Desde una copia de la revisión acordada, configurar \archivo{.env} conforme al README y ejecutar:
 \begin{lstlisting}
 docker compose up -d --build
 bash scripts/demo.sh
 \end{lstlisting}
+\end{minipage}
 El script crea sus propias cuentas ficticias y genera \archivo{evidencias/demo-<fecha>.log}. En AWS usar el gateway desplegado y el token obtenido por el procedimiento de Security. Guardar código de salida, SHA, fecha/hora, ambiente y ejecutor. No publicar el token ni el archivo .env.
 
 \begin{longtable}{@{}p{1cm}p{4.4cm}p{6.8cm}@{}}\toprule
