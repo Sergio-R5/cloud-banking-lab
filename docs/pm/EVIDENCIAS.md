@@ -1,14 +1,14 @@
 # Matriz de evidencias y aceptación
 
-Corte documental: 03-12-2026, base `d2ec67dcc36668d7d7e5342c8194cb3899e87ece`. Este paquete no ejecutó la aplicación ni desplegó AWS.
+Corte documental: 03-12-2026, base `d2ec67dcc36668d7d7e5342c8194cb3899e87ece`. Actualización: la aplicación se ejecutó localmente y pasó 48 verificaciones; ver [VALIDACION_LOCAL.md](VALIDACION_LOCAL.md). No se desplegó AWS.
 
 **Código** = implementado/configurado en archivos. **Reportado** = resultado publicado por el equipo. **Pendiente** = falta adjuntar o repetir evidencia verificable. Un estado cerrado de GitHub no sustituye un resultado de ejecución.
 
 | ID | Requisito / puntos de rúbrica | Fuente de implementación | Evidencia disponible / estado | Evidencia para entrega y responsable |
 |---|---|---|---|---|
-| E01 | API y microservicios / 20 | README, controllers, Compose | Código | Log HTTP de cuentas/saldo/transferencias/validaciones; Backend |
-| E02 | Saga / 20 | SAGA.md y SagaOrquestador | Reportado: pruebas unitarias; código | Éxito, rechazo, compensación e historial con mismos IDs; Backend |
-| E03 | Resiliencia e idempotencia / 15 | RESILIENCIA.md, application.yml | Capturas de CB/reintentos en docs/evidencias; validación visual de fuentes al integrar | Log completo de demo con misma key y 409, crédito lento, OPEN/recuperación; Backend |
+| E01 | API y microservicios / 20 | README, controllers, Compose | Código | Demo local acreditada en VALIDACION_LOCAL.md; Backend valida cierre final |
+| E02 | Saga / 20 | SAGA.md y SagaOrquestador | Reportado: pruebas unitarias; código | Éxito, rechazo, compensación e historial comprobados en log local; Backend |
+| E03 | Resiliencia e idempotencia / 15 | RESILIENCIA.md, application.yml | Capturas de CB/reintentos en docs/evidencias; validación visual de fuentes al integrar | Log local completo: misma key, 409, crédito lento, OPEN y recuperación; Backend |
 | E04 | Mensajería/persistencia / 15 | Outbox, consumidor, migraciones | Código | SQS real, duplicado ignorado, aislamiento y cuadratura; Backend + Database |
 | E05 | AWS y seguridad / 10 | CloudFormation, SEGURIDAD.md | Código; issues #12–#15/#17 cerrados al corte | EC2/VPC/SG, permitido/denegado IAM, SSM sin valor secreto, S3 privado, CloudWatch; Security |
 | E06 | Informe y diagramas / 10 | docs/informe y docs/diagramas | Paquete PM | Validar secciones por rol y sustituir pendientes por evidencias reales; PM |

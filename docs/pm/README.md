@@ -12,6 +12,10 @@ PM: **Ulises Estepa (@HectorEstepa)**. Preparación documental del 3 de diciembr
 
 [Matriz de evidencias y ensayos](EVIDENCIAS.md): distingue implementación, resultados publicados y comprobaciones pendientes. Los cuatro diagramas tienen [fuentes D2 y exportaciones](../diagramas/README.md).
 
+## Validación local realizada
+
+La [demo local del issue #2](VALIDACION_LOCAL.md) terminó con 48 verificaciones correctas, salida 0 y log íntegro. Se ejecutó en el PC de Ulises con Docker Desktop y ElasticMQ.
+
 ## Uso inmediato
 
 1. Revisar y enviar el correo desde la cuenta institucional, conservando comprobante. El paquete no envía correo.

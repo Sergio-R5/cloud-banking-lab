@@ -47,7 +47,7 @@ Profesor: Ignacio Briones Santander\par
 Entrega según pauta: 11 de diciembre de 2026\par
 Corte de integración documental: 3 de diciembre de 2026\par
 \vspace{0.4cm}
-\textbf{Versión para revisión del equipo.} Integra código y resultados publicados en el repositorio. Las evidencias de ejecución integrada, AWS y restauración pendientes se identifican en el texto.\par
+\textbf{Versión para revisión del equipo.} Integra código y resultados publicados en el repositorio. Incluye la demo local aprobada. Las evidencias AWS y de restauración pendientes se identifican en el texto.\par
 \end{titlepage}
 \hypersetup{pageanchor=true}
 \tableofcontents
@@ -62,7 +62,7 @@ El objetivo es desarrollar, desplegar y defender una API académica en Java 11 y
 \textbf{Límites:} no usa fondos, cuentas ni datos personales reales. No implementa una plataforma bancaria productiva, autenticación de clientes bancarios, integración con bancos ni alta disponibilidad. PostgreSQL autoadministrado en EC2 se ajusta a la opción permitida por la pauta para controlar costos. RDS, ALB, Kubernetes y otros servicios no son necesarios para el alcance acordado.
 
 \subsection{Método y estado de la evidencia}
-La base revisada es el commit \archivo{d2ec67dcc36668d7d7e5342c8194cb3899e87ece} de main. El informe distingue: (a) implementación visible en código; (b) resultados reportados por el equipo; (c) comprobaciones pendientes. La revisión documental no demuestra por sí sola un despliegue activo. No se ejecutó la aplicación ni se accedió a una cuenta AWS al preparar este informe.
+La base revisada es el commit \archivo{d2ec67dcc36668d7d7e5342c8194cb3899e87ece} de main. El informe distingue: (a) implementación visible en código; (b) resultados reportados por el equipo; (c) comprobaciones pendientes. La revisión documental no demuestra por sí sola un despliegue activo. La actualización del 3 de diciembre incluye una ejecución integrada local con 48 verificaciones correctas. No se accedió a una cuenta AWS.
 
 Los nombres y roles se toman del README, con confirmación de Ulises Estepa para la portada. Cada responsable técnico debe validar su sección antes de entregar la versión final.
 
@@ -235,7 +235,7 @@ Fuentes: \fuente{infra/aws/cloudbanking-infra.yaml}{CloudFormation}, \fuente{doc
 
 \section{Pruebas y evidencias}
 \subsection{Resultados publicados por el equipo}
-\archivo{docs/SAGA.md} incluye una salida de \archivo{mvn verify}: cinco pruebas de CuentaServicio y seis de SagaOrquestador, once en total, sin fallas ni errores y BUILD SUCCESS. Es un resultado reportado en el repositorio; no corresponde a una nueva ejecución realizada para este informe. La salida publicada no identifica una ejecución CI inmutable y debe complementarse con un enlace o log del commit final.
+\archivo{docs/SAGA.md} incluye una salida de \archivo{mvn verify}: cinco pruebas de CuentaServicio y seis de SagaOrquestador, once en total, sin fallas ni errores y BUILD SUCCESS. Es un resultado reportado en el repositorio; no corresponde a una nueva ejecución realizada para este informe. La CI del PR también aprobó pruebas unitarias, infraestructura y demo: \href{https://github.com/Sergio-R5/cloud-banking-lab/actions/runs/47161371476}{ejecución 47161371476}.
 
 \archivo{docs/RESILIENCIA.md} contiene ocho capturas locales del circuito y reintentos. Las imágenes siguientes se reutilizan como evidencia existente del equipo, sin atribuirlas a AWS ni a una ejecución nueva.
 
@@ -249,7 +249,14 @@ Fuentes: \fuente{infra/aws/cloudbanking-infra.yaml}{CloudFormation}, \fuente{doc
 \caption{Captura existente: CLOSED tras recuperación. No reemplaza el log integrado de entrega.}
 \end{figure}
 
-\subsection{Plan reproducible de prueba integrada}
+\subsection{Validación integrada local del issue \#2}
+El 3 de diciembre de 2026, entre 14:28:42 y 14:29:34 (America/Santiago), se levantó el proyecto en el PC de Ulises Estepa con Docker Desktop 4.43.2, Engine 28.3.2, Compose 2.38.2 y Git Bash. La revisión ejecutada fue \archivo{4642c03affa8c2e9348f9c3dc888742b6801e451}; los cinco contenedores quedaron activos y PostgreSQL saludable.
+
+\textbf{Resultado medido: 48 verificaciones correctas, cero fallas y código de salida 0.} El script terminó con TODAS LAS VERIFICACIONES PASARON en 51,98 s, excluyendo descarga, compilación y arranque. Comprobó éxito, rechazo, idempotencia y 409, compensación, timeout ambiguo, recuperación del circuito, evento consumido, deduplicación y controles del gateway. Los saldos finales de las cuentas 1/2/3 fueron 67000/38000/0, total 105000.
+
+El log íntegro y su resumen están en \archivo{docs/pm/validacion/}; el procedimiento y el alcance se registran en \archivo{docs/pm/VALIDACION_LOCAL.md}. Se usó ElasticMQ local, por lo que esta evidencia no acredita SQS real ni despliegue AWS. Es una ejecución asistida en este PC, no los dos ensayos del equipo ni la ejecución personal de los demás integrantes.
+
+\subsection{Procedimiento reproducible y resultados de referencia}
 Desde una copia de la revisión acordada, configurar \archivo{.env} conforme al README y ejecutar:
 \begin{lstlisting}
 docker compose up -d --build
@@ -258,7 +265,7 @@ bash scripts/demo.sh
 El script crea sus propias cuentas ficticias y genera \archivo{evidencias/demo-<fecha>.log}. En AWS usar el gateway desplegado y el token obtenido por el procedimiento de Security. Guardar código de salida, SHA, fecha/hora, ambiente y ejecutor. No publicar el token ni el archivo .env.
 
 \begin{longtable}{@{}p{1cm}p{4.4cm}p{6.8cm}@{}}\toprule
-Paso & Caso & Resultado esperado, pendiente de ejecución integrada \\ \midrule\endhead
+Paso & Caso & Resultado esperado, comprobado en la demo local \\ \midrule\endhead
 1--4 & Creación y transferencia 30000 & A=100000/B=5000 antes; A=70000/B=35000 después; 201 COMPLETADA. \\
 5 & Fondos insuficientes & 422 RECHAZADA; B permanece en 35000. \\
 6 & Idempotencia y conflicto & Misma key devuelve mismo UUID, sin nuevo débito; contenido distinto devuelve 409. \\
@@ -269,11 +276,11 @@ Paso & Caso & Resultado esperado, pendiente de ejecución integrada \\ \midrule\
 11--12 & Entrada única y trazabilidad & 403 interno, 401 admin sin token, historial y logs con cid. \\
 \bottomrule\end{longtable}
 
-Los saldos de la tabla son aserciones del script, no mediciones nuevas. La suma inicial de sus tres cuentas es 105000 y se conserva al final esperado (67000 + 38000 + 0). Las cuentas deben seleccionarse por los IDs creados en esa ejecución; las ejecuciones anteriores dejan sus datos.
+Los saldos de la tabla son aserciones del script que pasaron en la ejecución local registrada. La suma inicial de sus tres cuentas es 105000 y se conserva al final esperado (67000 + 38000 + 0). Las cuentas deben seleccionarse por los IDs creados en esa ejecución; las ejecuciones anteriores dejan sus datos.
 
 \subsection{Pendientes para cerrar la evidencia}
 \begin{enumerate}
-\item Backend: adjuntar log íntegro de demo y resultado unitario de la revisión final; validar ejemplos HTTP.
+\item Backend: validar los ejemplos HTTP y mantener evidencia del commit final. El log local ya está adjunto.
 \item Security: adjuntar recursos AWS reales, SQS, S3, logs, permitido/denegado IAM y registro administrativo sin secretos.
 \item Database: acreditar aislamiento de esquemas, concurrencia, cuadratura en reposo y restauración con consultas de control.
 \item PM: registrar dos ensayos completos con duración real, participantes, preguntas y Plan B probado; confirmar correo inicial y entrega institucional.
@@ -292,7 +299,7 @@ Las reuniones cada dos días y ensayos del 6 y 9 de diciembre son una propuesta 
 \section{Conclusiones}
 La implementación revisada reúne los componentes requeridos para estudiar transferencias distribuidas: propiedad de datos por servicio, Saga persistida, idempotencia y publicación con outbox. Separar el circuito de créditos permite observar fallas controladas sin bloquear innecesariamente la verificación y la compensación.
 
-Las capturas y resultados publicados por Backend aportan evidencia parcial de resiliencia y pruebas unitarias. La aceptación final depende de una ejecución integrada reproducible y de evidencias reales de AWS, integridad y restauración. El informe permite revisar esas brechas sin presentarlas como resultados obtenidos.
+Las capturas y resultados publicados por Backend aportan evidencia parcial de resiliencia y pruebas unitarias. La demo integrada ya pasó localmente con 48 verificaciones. La aceptación final requiere completar evidencias reales de AWS, pruebas adicionales de integridad y restauración. El informe permite revisar esas brechas sin presentarlas como resultados obtenidos.
 
 El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, entrada HTTP, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Una evolución de alcance requeriría resolver esas limitaciones, medir capacidad y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
