@@ -73,6 +73,7 @@ El sistema usa dos microservicios de dominio y un gateway, que constituye el pun
 
 \begin{tabularx}{\textwidth}{@{}p{3.3cm}X@{}}\toprule
 Componente & Responsabilidad \\ \midrule
+Proxy TLS (Caddy, solo AWS) & Termina HTTPS en el puerto 443 con certificado válido y reenvía al gateway. \\
 Gateway & Entrada única; enrutamiento; correlation ID; bloqueo de rutas internas y token en administración. \\
 cuentas-service & Cuentas, saldos, débitos, créditos y reversos. Consume eventos y deduplica notificaciones. \\
 transferencias-service & Idempotencia de solicitudes, orquestación Saga, historial, recuperación y publicación del outbox. \\
@@ -80,7 +81,7 @@ PostgreSQL 16 & Base banking con esquemas cuentas y transferencias, cada uno con
 Amazon SQS y DLQ & Transporte asíncrono y aislamiento de mensajes que fallan repetidamente. ElasticMQ emula SQS en local. \\ \bottomrule
 \end{tabularx}
 
-La entrada pública usa el puerto 8080 en local y 80 en el override AWS. Los puertos 8081, 8082 y 5432 no se publican al host mediante Compose. Compartir una instancia simplifica el laboratorio, pero concentra el punto de falla. Separar esquemas proporciona propiedad lógica, no aislamiento físico de bases.
+La entrada pública usa el puerto 8080 en local y, en AWS, \textbf{exclusivamente HTTPS por el puerto 443}: un proxy Caddy termina TLS y reenvía al gateway por la red interna; el puerto 80 está cerrado (sección~\ref{sec:https}). Los puertos 8081, 8082 y 5432 no se publican al host mediante Compose. Compartir una instancia simplifica el laboratorio, pero concentra el punto de falla. Separar esquemas proporciona propiedad lógica, no aislamiento físico de bases.
 
 Fuentes: \fuente{docs/ARQUITECTURA.md}{Arquitectura}, \fuente{docker-compose.yml}{Compose local} y \fuente{docker-compose.aws.yml}{override AWS}.
 
@@ -93,7 +94,7 @@ Entrada única & Un solo puerto público enruta \archivo{/cuentas/**} y \archivo
 Ocultamiento interno & Las rutas de débito, crédito, reverso y movimientos globales responden 403: solo el orquestador puede mover dinero. \\
 Control de acceso & \archivo{/admin/**} exige \archivo{X-Admin-Token}, comparado en tiempo constante, y el token no se reenvía a los servicios. \\
 Trazabilidad & Genera o propaga \archivo{X-Correlation-Id} y registra método, ruta, estado y duración; una transferencia se sigue en todos los logs mediante cid. \\
-Reducción de superficie & Solo el gateway publica puerto; servicios y base de datos permanecen en la red interna. \\ \bottomrule
+Reducción de superficie & Solo el proxy TLS publica un puerto (443); gateway, servicios y base de datos permanecen en la red interna. \\ \bottomrule
 \end{tabularx}
 
 \begin{tabularx}{\textwidth}{@{}p{3.2cm}XX p{2.6cm}@{}}\toprule
@@ -240,18 +241,33 @@ La mensajería desacopla la notificación del resultado síncrono: que la transf
 \end{figure}
 \begin{tabularx}{\textwidth}{@{}p{3cm}X@{}}\toprule
 Control & Configuración y propósito \\ \midrule
-VPC y SG & VPC 10.20.0.0/16, subred pública 10.20.1.0/24 y privada reservada 10.20.2.0/24. La entrada se restringe a TCP 80 desde un CIDR configurable; el puerto SSH no se habilita. \\
+VPC y SG & VPC 10.20.0.0/16, subred pública 10.20.1.0/24 y privada reservada 10.20.2.0/24. La única regla de entrada es TCP 443 (HTTPS) desde un CIDR configurable; los puertos 80 y 22 no se habilitan. \\
 Administración & Session Manager permite administrar la instancia sin SSH. EC2 exige IMDSv2 y permite un límite de dos saltos para el acceso a metadatos. \\
 IAM & El rol de la instancia define acceso a la cola, los parámetros del proyecto, el grupo de logs y el bucket de evidencias. \\
 Secretos & Los parámetros sensibles se almacenan como SecureString en SSM. El arranque genera el archivo .env con permisos 600, restringidos a su propietario. \\
+Cifrado en tránsito & TLS 1.2/1.3 en el puerto 443 con certificado de Let's Encrypt para \archivo{<ip-publica>.sslip.io}, renovación automática y cabecera HSTS. \\
 Datos y evidencias & EBS cifrado de 20 GB y S3 privado con cifrado AES256. La política del bucket exige conexiones TLS. \\
 Logs & El driver awslogs envía registros por contenedor al grupo /cloud-banking/app, con retención de siete días. El identificador cid permite correlacionar solicitudes. \\ \bottomrule
 \end{tabularx}
 
 PostgreSQL se ejecuta dentro de EC2; la subred privada se reserva para una posible evolución de la arquitectura. El diseño no incorpora Amazon RDS. Para la auditoría administrativa, el historial de CloudTrail complementa los logs de aplicación: registró la creación del rol y su política, de la instancia, de las colas, de los parámetros SSM y del presupuesto, además de los comandos enviados por Session Manager, sin registrar los valores de los secretos.
 
+\subsection{Entrada cifrada por HTTPS (puerto 443)}\label{sec:https}
+En la revisión del segundo hito se observó que el puerto 80 (HTTP) transmite solicitudes y respuestas en texto plano, incluidos montos, identificadores de cuentas y el token de administración. Por ello la entrada en AWS se cambió a \textbf{HTTPS en el puerto 443} y el puerto 80 se cerró en el Security Group.
+
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}X@{}}\toprule
+Elemento & Implementación \\ \midrule
+Terminación TLS & Contenedor Caddy 2.8 delante del gateway; TLS 1.2 y 1.3, HTTP/1.1 y HTTP/2. Es el único contenedor que publica un puerto. \\
+Certificado & Emitido por Let's Encrypt para \archivo{<ip-publica>.sslip.io}, un nombre DNS público que resuelve a la IP de la instancia. El reto TLS-ALPN-01 se valida por el mismo puerto 443, sin abrir el 80. La renovación es automática y, si la autoridad no responde, Caddy usa una CA interna para no dejar la API sin cifrado. \\
+Cabeceras & HSTS (\archivo{Strict-Transport-Security}) obliga al navegador a usar HTTPS; se elimina la cabecera Server. \\
+Red & Regla de entrada única TCP 443; el gateway ya no publica puerto y solo el proxy lo alcanza por la red interna de Docker. \\
+Verificación & La integración continua comprueba que el override de AWS publique únicamente el puerto 443. \\ \bottomrule
+\end{tabularx}
+
+Se descartó un Application Load Balancer con certificado de ACM porque exige un dominio propio y agrega unos 16 USD mensuales más IPv4; la solución elegida no tiene costo adicional. En local, el puerto 8080 sigue en HTTP porque solo escucha en el equipo del desarrollador.
+
 \subsection{Limitaciones operativas y costos}
-La entrada del gateway usa HTTP, por lo que no ofrece TLS al cliente. Restringir el CIDR al equipo reduce exposición, pero no sustituye cifrado ni autenticación de usuarios. El laboratorio emplea datos ficticios y rutas de administración protegidas por token.
+La entrada cifrada no sustituye la autenticación de usuarios: restringir el CIDR al equipo reduce la exposición, pero las funciones de laboratorio no autentican clientes. El laboratorio emplea datos ficticios y rutas de administración protegidas por token.
 
 La instancia por defecto es t3.small y concentra PostgreSQL y tres aplicaciones Java. Esta decisión reduce la complejidad del laboratorio; la prueba de carga en AWS midió su capacidad en unas 65 transferencias completas por segundo, con la CPU como recurso limitante (sección~
 ef{sec:carga}). La comparación económica con otras arquitecturas se presenta en la sección de análisis de costos. La operación en AWS también exige controlar los costos mediante presupuesto, alertas e inventario de recursos: detener EC2 no elimina los cargos asociados al almacenamiento u otros servicios. El volumen se elimina con la instancia, por lo que la conservación de datos y evidencias requiere respaldos externos antes de retirar la infraestructura.
@@ -290,7 +306,8 @@ Demostración extremo a extremo & \textbf{48 verificaciones correctas y cero fal
 Mensajería con SQS & El outbox publicó el evento en Amazon SQS, el servicio de cuentas lo consumió y el reenvío forzado no creó una segunda notificación. \\
 Circuit Breaker & OPEN con 100\% de fallas, 4 llamadas fallidas y 1 rechazada; respuesta rápida con el circuito abierto; HALF\_OPEN tras la espera y CLOSED después de dos créditos exitosos. \\
 Mínimo privilegio IAM & 7 de 7 resultados esperados. El rol de la instancia lee su cola y sus parámetros; listar todas las colas, leer un parámetro ajeno, listar buckets, describir instancias y crear usuarios IAM responden con denegación. \\
-Red y administración & El Security Group tiene una única regla de entrada, TCP 80. La instancia no tiene par de llaves SSH, exige IMDSv2 y se actualizó mediante SSM SendCommand. \\
+Red y administración & Tras la revisión del segundo hito, el Security Group tiene una única regla de entrada, TCP 443; el puerto 80 está cerrado. La instancia no tiene par de llaves SSH, exige IMDSv2 y se actualizó mediante SSM SendCommand. \\
+HTTPS 443 & El 9 de diciembre la instancia se redesplegó solo con HTTPS: TLS 1.3 con certificado de Let's Encrypt, HTTP/2, HSTS, rechazo de TLS 1.1 y puerto 80 sin respuesta. La demostración completa por HTTPS obtuvo \textbf{55 verificaciones correctas y cero fallas}, incluidos los pasos 13 y 14. \\
 Secretos y datos & Cuatro parámetros SecureString; ningún valor aparece en logs ni en el repositorio. Bucket S3 con bloqueo de acceso público y cifrado AES256; volumen EBS gp3 cifrado. \\
 Cola y DLQ & Cifrado SSE-SQS, redirección a la DLQ con cinco recepciones máximas y cero mensajes pendientes al finalizar. \\
 Logs y auditoría & Grupo \archivo{/cloud-banking/app} con un stream por contenedor y retención de siete días; las líneas SAGA y OUTBOX conservan el identificador cid. CloudTrail registró las acciones de administración del proyecto. \\
@@ -348,7 +365,7 @@ Idempotencia, misma clave & Cientos de solicitudes simultáneas con la misma key
 Idempotencia, claves repetidas & $N$ claves enviadas cinco veces cada una, mezcladas en paralelo: exactamente $N$ transferencias. \\ \bottomrule
 \end{tabularx}
 
-\textbf{Ejecución en AWS.} El 9 de diciembre de 2026 el generador se ejecutó desde AWS CloudShell contra el gateway de la instancia EC2 t3.small (2 vCPU, 2 GiB), con 48 clientes concurrentes, Amazon SQS real y la Saga completa. Se procesaron \textbf{13.500 solicitudes de transferencia (23.500 solicitudes HTTP)} y se aprobaron \textbf{14 de 14 verificaciones}. Las 304 cuentas sumaban 3.200.000 al inicio y al final, sin saldos negativos.
+\textbf{Ejecución en AWS.} El 9 de diciembre de 2026 el generador se ejecutó desde AWS CloudShell contra el gateway de la instancia EC2 t3.small (2 vCPU, 2 GiB), todavía por el puerto 80 y antes del cambio a HTTPS (sección~\ref{sec:https}), con 48 clientes concurrentes, Amazon SQS real y la Saga completa. Se procesaron \textbf{13.500 solicitudes de transferencia (23.500 solicitudes HTTP)} y se aprobaron \textbf{14 de 14 verificaciones}. Las 304 cuentas sumaban 3.200.000 al inicio y al final, sin saldos negativos.
 
 \begin{longtable}{@{}p{3.7cm}rrrrrp{3.4cm}@{}}\toprule
 Escenario & Solic. & Sol/s & p50 ms & p95 ms & p99 ms & Resultado \\ \midrule\endhead
@@ -429,7 +446,7 @@ La implementación revisada reúne los componentes requeridos para estudiar tran
 
 La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. A escala, 13.500 transferencias concurrentes en AWS conservaron el total de dinero, sin saldos negativos ni movimientos duplicados, incluidas 2000 transferencias simultáneas sobre una misma cuenta y cientos de solicitudes repetidas con la misma key. La comparación con un prototipo en Python mostró un rendimiento del mismo orden y un menor consumo de recursos en Python; la elección de Java se sostiene por el ecosistema integrado de resiliencia, el tipado para montos y un costo de infraestructura equivalente a esta escala. La restauración desde respaldos constituye la siguiente etapa para evaluar la operación de la solución.
 
-El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, entrada HTTP, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Con unos 21 USD mensuales, la arquitectura actual es cuatro veces más económica que las alternativas con alta disponibilidad. Una evolución de alcance requeriría resolver esas limitaciones, migrar a varias zonas con balanceador y RDS, y fortalecer reconciliación y operación antes de atribuir garantías productivas.
+El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Con unos 21 USD mensuales, la arquitectura actual es cuatro veces más económica que las alternativas con alta disponibilidad. Una evolución de alcance requeriría resolver esas limitaciones, migrar a varias zonas con balanceador y RDS, y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
 \section{Referencias}
 \begin{enumerate}

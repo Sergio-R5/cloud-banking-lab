@@ -117,12 +117,12 @@ Toda la infraestructura está como código en [`infra/aws/cloudbanking-infra.yam
 ```bash
 git clone https://github.com/Sergio-R5/cloud-banking-lab.git && cd cloud-banking-lab
 bash infra/aws/desplegar.sh          # secretos en SSM + stack + espera a que la API responda (~10 min)
-BASE_URL=http://<UrlApi> ADMIN_TOKEN=$(aws ssm get-parameter --name /cloud-banking/admin-token \
+BASE_URL=<UrlApi>   # https://<ip-con-guiones>.sslip.io ADMIN_TOKEN=$(aws ssm get-parameter --name /cloud-banking/admin-token \
   --with-decryption --query Parameter.Value --output text) bash scripts/demo.sh
 bash infra/aws/eliminar.sh           # borra todo lo facturable al terminar
 ```
 
-Crea: VPC propia con subred pública/privada, Security Group **solo HTTP 80 (sin SSH)**, EC2 `t3.small` con IMDSv2 y
+Crea: VPC propia con subred pública/privada, Security Group **solo HTTPS 443 (sin HTTP 80 ni SSH)**, TLS con certificado Let's Encrypt (Caddy), EC2 `t3.small` con IMDSv2 y
 disco cifrado, rol IAM de **mínimo privilegio**, SQS + DLQ cifradas, bucket S3 privado de evidencias (solo TLS),
 CloudWatch Logs con retención de 7 días. Los secretos viven en SSM Parameter Store (SecureString).
 Detalle de los controles y cómo demostrarlos: **[docs/SEGURIDAD.md](docs/SEGURIDAD.md)**.

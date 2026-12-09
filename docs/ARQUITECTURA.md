@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-    C[Cliente<br/>curl / Postman] -->|HTTP :80/8080| GW
+    C[Cliente<br/>curl / Postman] -->|"HTTPS :443 en AWS (Caddy, TLS) · HTTP :8080 en local"| GW
 
-    subgraph EC2["AWS EC2 (subred publica, Security Group: solo 80 desde Internet)"]
+    subgraph EC2["AWS EC2 (subred publica, Security Group: solo 443 desde Internet)"]
         GW["gateway<br/>Spring Cloud Gateway<br/>entrada unica + X-Correlation-Id<br/>bloquea rutas internas"]
         CU["cuentas-service :8081<br/>cuentas, saldos, movimientos<br/>debito / credito / reverso idempotentes"]
         TR["transferencias-service :8082<br/>orquestador Saga<br/>Circuit Breaker + Timeout + Retry<br/>Transactional Outbox"]

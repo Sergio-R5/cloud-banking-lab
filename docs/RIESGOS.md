@@ -17,7 +17,7 @@ Las valoraciones son estimaciones de planificación, no mediciones de incidentes
 | R09 | Mensajes duplicados o acumulados en DLQ | 2 | 2 | 4 media | Outbox, event_id único, verificar notificaciones y DLQ | Investigar error, corregir consumidor y reprocesar de forma idempotente | Backend + Security | Diseño disponible; evidencia SQS real pendiente |
 | R10 | Informe declara controles sin evidencia de ejecución | 2 | 3 | 6 alta | Matriz requisito/fuente/evidencia; distinguir código, resultado reportado y verificación nueva | Cambiar afirmación por estado pendiente y solicitar evidencia al responsable | PM | Matriz en pm/EVIDENCIAS.md |
 | R11 | EC2 sin memoria o compilación lenta: reinicios/OOM | 2 | 2 | 4 media | Security mide memoria y prueba arranque antes; evitar compilación durante exposición | Usar ejecución previa documentada; ajustar tamaño con autorización del equipo y revisar costo | Security + Backend | t3.small definida; capacidad real por medir |
-| R12 | Exposición HTTP y endpoints de laboratorio accesibles desde Internet | 2 | 3 | 6 alta | Restringir CidrPermitidoHttp a IP del equipo; datos ficticios; mostrar límites académicos | Restringir SG y desactivar fallas al terminar; revisar acceso | Security | Puerto 80, sin TLS de entrada; no hay autenticación de clientes |
+| R12 | Endpoints de laboratorio accesibles desde Internet | 1 | 3 | 3 baja | Solo HTTPS 443 con TLS (puerto 80 cerrado); restringir CidrPermitido a IP del equipo; datos ficticios; mostrar límites académicos | Restringir SG y desactivar fallas al terminar; revisar acceso | Security | Mitigado el 09-12-2026: solo HTTPS 443 con certificado válido; sigue sin autenticación de clientes |
 
 ## Criterio de cierre
 

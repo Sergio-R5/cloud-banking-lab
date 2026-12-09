@@ -7,10 +7,10 @@ Responsable: **Cloud Security Engineer** (Sergio Rubio). Infraestructura como c�
 
 ```mermaid
 flowchart TB
-    Internet((Internet)) -->|HTTP 80| IGW[Internet Gateway]
+    Internet((Internet)) -->|HTTPS 443 · TLS 1.2/1.3| IGW[Internet Gateway]
     subgraph VPC["VPC cloud-banking-vpc 10.20.0.0/16"]
         subgraph PUB["Subred pública 10.20.1.0/24"]
-            EC2["EC2 t3.small (AL2023)<br/>SG: entrada solo 80/tcp<br/>Docker: gateway :80 → cuentas, transferencias, PostgreSQL (red interna)"]
+            EC2["EC2 t3.small (AL2023)<br/>SG: entrada solo 443/tcp<br/>Docker: Caddy :443 (TLS) → gateway → cuentas, transferencias, PostgreSQL (red interna)"]
         end
         subgraph PRIV["Subred privada 10.20.2.0/24 (reservada para RDS)"]
             RDS[(sin uso: la BD corre en la EC2<br/>para controlar costos)]
@@ -26,7 +26,8 @@ flowchart TB
 | Control | Implementación |
 |---|---|
 | Aislamiento | VPC propia `10.20.0.0/16` (no se usa la VPC por defecto) |
-| Exposición mínima | Security Group con **una sola regla de entrada: TCP 80** (gateway). `CidrPermitidoHttp` permite restringirlo a la IP del equipo |
+| Exposición mínima | Security Group con **una sola regla de entrada: TCP 443 (HTTPS)**. El puerto 80 está cerrado. `CidrPermitido` permite restringirlo a la IP del equipo |
+| Cifrado en tránsito | **HTTPS obligatorio**: Caddy termina **TLS 1.2/1.3** con un certificado **válido de Let's Encrypt** para `<ip-publica>.sslip.io`, obtenido con el reto **TLS-ALPN-01** por el mismo puerto 443 (no requiere abrir el 80) y renovado automáticamente. Envía **HSTS**. El gateway ya no publica puerto: solo Caddy lo alcanza por la red interna |
 | Sin SSH | **No hay puerto 22.** La administración es por **AWS Systems Manager Session Manager** (auditado en CloudTrail, sin llaves `.pem`) |
 | Servicios internos | `cuentas-service`, `transferencias-service` y PostgreSQL **no publican puertos**: solo se alcanzan por la red interna de Docker. El gateway además bloquea las rutas internas (`/cuentas/{id}/debitos|creditos|reversos`, `/movimientos`) con 403 |
 | Salida restringida | Egress solo 443 (APIs de AWS, GitHub, Docker Hub) y 80 (repositorios de paquetes) |

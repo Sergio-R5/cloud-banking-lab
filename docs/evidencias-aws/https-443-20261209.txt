@@ -1,0 +1,27 @@
+# Evidencia: API solo por HTTPS (puerto 443) en AWS - Cloud Banking Lab
+# Generada desde AWS CloudShell contra la EC2 desplegada (stack cloud-banking, us-east-1).
+# La IP publica de la instancia esta enmascarada como <ip-enmascarada>.
+== Evidencia HTTPS 443 - 2026-12-09T23:35:56Z
+== Security Group (reglas de entrada)
+tcp 443 443
+== TLS (curl -v)
+* ALPN: curl offers h2,http/1.1
+* SSL connection using TLSv1.3 / TLS_AES_128_GCM_SHA256 / x25519 / id-ecPublicKey
+* ALPN: server accepted h2
+* subject: CN=<ip-enmascarada>.sslip.io
+* start date: Dec 9 22:34:22 2026 GMT
+* expire date: Mar 9 22:34:21 2027 GMT
+* issuer: C=US; O=Let's Encrypt; CN=YE1
+< HTTP/2 200
+== Cabeceras de seguridad
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+== TLS 1.1 rechazado
+000
+rechazado (handshake fallido)
+== Puerto 80
+cerrado: sin respuesta en 6 s
+== Demo completa por HTTPS (BASE_URL=https://<ip-enmascarada>.sslip.io bash scripts/demo.sh)
+== RESULTADO
+TODAS LAS VERIFICACIONES PASARON
+OK: 55  FALLO: 0
