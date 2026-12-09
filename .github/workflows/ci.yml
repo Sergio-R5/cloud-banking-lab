@@ -56,6 +56,10 @@ jobs:
         run: docker compose up -d --build
       - name: Ejecutar la demo (todas las evidencias)
         run: bash scripts/demo.sh
+      - name: Prueba de carga (miles de transacciones)
+        run: |
+          python3 scripts/carga.py --cuentas 200 --transferencias 3000 --lecturas 3000 \
+            --caliente 1000 --duplicados 300 --claves 100 --repeticiones 5 --hilos 32 --salida evidencias
       - name: Verificar logs de seguimiento
         if: always()
         run: |

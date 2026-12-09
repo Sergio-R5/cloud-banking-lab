@@ -236,6 +236,37 @@ req GET "/transferencias/$TX_OK" ""
 req GET "/transferencias/$TX_OK/historial" ""
 req GET "/transferencias?cuentaId=$A&limite=20" ""
 
+titulo "13. CONCURRENCIA: 100 transferencias SIMULTANEAS desde la MISMA cuenta (el saldo alcanza para 50)"
+req POST /cuentas '{"titular":"Cuenta Demo X (concurrencia)","saldoInicial":5000}'; X=$(campo id)
+req POST /cuentas '{"titular":"Cuenta Demo Y (concurrencia)","saldoInicial":0}'; Y=$(campo id)
+RES_CONC=$(mktemp)
+seq 1 100 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST "$BASE/transferencias" \
+  -H 'Content-Type: application/json' -H "Idempotency-Key: conc-$X-{}" \
+  -d "{\"cuentaOrigen\":$X,\"cuentaDestino\":$Y,\"monto\":100}" > "$RES_CONC"
+COMPLETADAS=$(grep -c '^201$' "$RES_CONC"); RECHAZADAS=$(grep -c '^422$' "$RES_CONC")
+echo "   100 usuarios a la vez sobre la cuenta $X: $COMPLETADAS completadas (201), $RECHAZADAS rechazadas por fondos insuficientes (422)"
+if [ "$COMPLETADAS" = "50" ] && [ "$RECHAZADAS" = "50" ]; then ok "exactamente 50 completadas: ni una mas de lo que permite el saldo"; else fallo "se esperaban 50/50"; fi
+esperar_saldo "$X" 0
+esperar_saldo "$Y" 5000
+echo "   (SELECT ... FOR UPDATE serializa los debitos sobre la misma fila; el CHECK saldo >= 0 es la ultima barrera)"
+rm -f "$RES_CONC"
+
+titulo "14. IDEMPOTENCIA: 30 solicitudes EN PARALELO con la MISMA Idempotency-Key"
+req POST /cuentas '{"titular":"Cuenta Demo Z (idempotencia)","saldoInicial":1000}'; Z=$(campo id)
+req POST /cuentas '{"titular":"Cuenta Demo W (idempotencia)","saldoInicial":0}'; W=$(campo id)
+KEY_DUP="dup-$(clave)"
+IDS_DUP=$(seq 1 30 | xargs -P 30 -I{} curl -s -w '\n' -X POST "$BASE/transferencias" \
+  -H 'Content-Type: application/json' -H "Idempotency-Key: $KEY_DUP" \
+  -d "{\"cuentaOrigen\":$Z,\"cuentaDestino\":$W,\"monto\":250}" | grep -o '"id":"[^"]*"' | sort | uniq -c)
+echo "   ids devueltos (veces):"; echo "$IDS_DUP" | sed 's/^/     /'
+if [ "$(echo "$IDS_DUP" | grep -c '"id"')" = "1" ]; then ok "las 30 respuestas apuntan a UNA sola transferencia"; else fallo "hubo mas de una transferencia"; fi
+sleep 1
+esperar_saldo "$Z" 750
+esperar_saldo "$W" 250
+req GET "/cuentas/$Z/movimientos" ""
+N_DEB=$(echo "$BODY" | grep -o '"tipo":"DEBITO"' | wc -l | tr -d ' ')
+if [ "$N_DEB" = "1" ]; then ok "un solo DEBITO registrado para 30 solicitudes"; else fallo "se registraron $N_DEB debitos"; fi
+
 titulo "RESULTADO"
 echo "Log guardado en $LOG"
 echo "Para ver los logs de seguimiento:  docker compose logs transferencias cuentas | grep -E 'SAGA|OUTBOX|Evento|DUPLICADO'"
