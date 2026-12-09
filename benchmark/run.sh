@@ -6,7 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=benchmark/resultados
 mkdir -p "$OUT"
-LIM=(--cpus 1 --memory 768m)
+CPUS=${CPUS:-1}
+OPS=${OPS:-5000}
+LIM=(--cpus "$CPUS" --memory 768m)
+# Mismo total de conexiones a la BD: Java (Hikari) = Python (workers x pool)
+POOL_TOTAL=$(( CPUS * 6 ))
+WORKERS=$(( CPUS * 2 ))
 PW=bench-$(date +%s)
 
 docker network create bench >/dev/null 2>&1 || true
@@ -35,7 +40,7 @@ medir() {  # medir NOMBRE PUERTO URL_SALUD -- docker run args...
   # muestreo de memoria y CPU durante la carga
   ( while docker inspect "$nombre" >/dev/null 2>&1; do docker stats --no-stream --format '{{.MemUsage}}|{{.CPUPerc}}' "$nombre"; sleep 1; done ) > "$OUT/$nombre-stats.txt" 2>/dev/null &
   local muestreo=$!
-  python3 benchmark/comparar.py --nombre "$nombre" --base "http://localhost:$puerto" --salida "$OUT/$nombre.json" || echo "FALLARON VERIFICACIONES en $nombre"
+  python3 benchmark/comparar.py --nombre "$nombre" --base "http://localhost:$puerto" --operaciones "$OPS" --salida "$OUT/$nombre.json" || echo "FALLARON VERIFICACIONES en $nombre"
   kill $muestreo 2>/dev/null || true
   local imagen
   imagen=$(docker image inspect -f '{{.Size}}' "bench-$( [ "$nombre" = java ] && echo java || echo python)")
@@ -61,9 +66,9 @@ PY
 
 echo "== Java / Spring Boot (cuentas-service real)"
 medir java 8081 /actuator/health -- -e DB_URL=jdbc:postgresql://pg:5432/banking -e DB_USER=cuentas_app \
-  -e DB_PASSWORD="$PW" -e SQS_HABILITADO=false bench-java
+  -e DB_PASSWORD="$PW" -e SQS_HABILITADO=false -e SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE="$POOL_TOTAL" bench-java
 echo "== Python / FastAPI (prototipo equivalente)"
-medir py 8000 /health -- -e DATABASE_URL="postgresql://admin:$PW@pg:5432/banking" -e POOL_SIZE=3 -e WORKERS=2 bench-python
+medir py 8000 /health -- -e DATABASE_URL="postgresql://admin:$PW@pg:5432/banking" -e POOL_SIZE=3 -e WORKERS="$WORKERS" bench-python
 
-python3 benchmark/resumen.py "$OUT/java.json" "$OUT/py.json" | tee "$OUT/RESUMEN.md"
+python3 benchmark/resumen.py "$OUT/java.json" "$OUT/py.json" "$CPUS" | tee "$OUT/RESUMEN.md"
 docker rm -f pg >/dev/null; docker network rm bench >/dev/null

@@ -9,15 +9,19 @@ on:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cpus: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - name: Ejecutar benchmark
-        run: bash benchmark/run.sh
+        run: CPUS=${{ matrix.cpus }} OPS=10000 bash benchmark/run.sh
       - name: Publicar resumen
         if: always()
         run: cat benchmark/resultados/RESUMEN.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: benchmark-resultados
+          name: benchmark-resultados-${{ matrix.cpus }}cpu
           path: benchmark/resultados/
