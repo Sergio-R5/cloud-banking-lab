@@ -1,0 +1,133 @@
+{
+  "fecha_utc": "2026-12-09T18:46:34Z",
+  "base": "<oculta>",
+  "parametros": {
+    "cuentas": 200,
+    "saldo_inicial": 10000,
+    "transferencias": 3000,
+    "lecturas": 3000,
+    "caliente": 1000,
+    "duplicados": 300,
+    "claves": 100,
+    "repeticiones": 5,
+    "hilos": 32
+  },
+  "escenarios": [
+    {
+      "escenario": "carga_general",
+      "solicitudes": 3000,
+      "hilos": 32,
+      "duracion_s": 24.54,
+      "solicitudes_por_s": 122.3,
+      "latencia_ms": {
+        "p50": 197.0,
+        "p90": 527.2,
+        "p95": 700.9,
+        "p99": 1025.6,
+        "max": 1504.4,
+        "promedio": 260.7
+      },
+      "codigos_http": {
+        "201": 3000
+      },
+      "estados": {
+        "COMPLETADA": 3000
+      },
+      "motivos_rechazo": {}
+    },
+    {
+      "escenario": "lecturas_saldo_via_gateway",
+      "solicitudes": 3000,
+      "hilos": 32,
+      "duracion_s": 1.53,
+      "solicitudes_por_s": 1957.7,
+      "latencia_ms": {
+        "p50": 15.3,
+        "p90": 24.2,
+        "p95": 28.3,
+        "p99": 37.1,
+        "max": 66.5,
+        "promedio": 16.1
+      },
+      "codigos_http": {
+        "200": 3000
+      }
+    },
+    {
+      "escenario": "cuenta_caliente",
+      "solicitudes": 1000,
+      "hilos": 32,
+      "duracion_s": 5.08,
+      "solicitudes_por_s": 196.8,
+      "latencia_ms": {
+        "p50": 95.3,
+        "p90": 426.6,
+        "p95": 485.5,
+        "p99": 690.6,
+        "max": 1144.8,
+        "promedio": 161.3
+      },
+      "codigos_http": {
+        "201": 500,
+        "422": 500
+      },
+      "completadas": 500,
+      "rechazadas_fondos": 500,
+      "saldo_final_origen": 0.0,
+      "saldo_final_destino": 50000.0
+    },
+    {
+      "escenario": "idempotencia_misma_clave",
+      "solicitudes": 300,
+      "hilos": 32,
+      "duracion_s": 0.18,
+      "solicitudes_por_s": 1664.8,
+      "latencia_ms": {
+        "p50": 14.2,
+        "p90": 26.9,
+        "p95": 29.9,
+        "p99": 37.2,
+        "max": 64.9,
+        "promedio": 15.5
+      },
+      "codigos_http": {
+        "202": 89,
+        "201": 211
+      },
+      "ids_distintos": 1,
+      "procesadas_realmente": 1,
+      "saldo_origen_final": 99223.0
+    },
+    {
+      "escenario": "idempotencia_claves_repetidas",
+      "solicitudes": 500,
+      "hilos": 32,
+      "duracion_s": 0.76,
+      "solicitudes_por_s": 661.4,
+      "latencia_ms": {
+        "p50": 11.1,
+        "p90": 160.1,
+        "p95": 240.9,
+        "p99": 424.4,
+        "max": 554.6,
+        "promedio": 46.4
+      },
+      "codigos_http": {
+        "201": 393,
+        "202": 107
+      },
+      "transferencias_distintas": 100,
+      "saldo_origen_final": 98223.0
+    }
+  ],
+  "invariantes": {
+    "cuentas": 204,
+    "total_inicial": 2150000,
+    "total_final": 2150000.0,
+    "saldos_negativos": 0
+  },
+  "solicitudes_totales": 7800,
+  "solicitudes_de_transferencia": 4800,
+  "verificaciones_ok": 14,
+  "verificaciones_fallidas": []
+}

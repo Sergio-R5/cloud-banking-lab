@@ -1,0 +1,99 @@
+{
+  "implementacion": "java",
+  "parametros": {
+    "nombre": "java",
+    "base": "http://localhost:8081",
+    "operaciones": 10000,
+    "caliente": 2000,
+    "duplicados": 500,
+    "hilos": 32,
+    "salida": "benchmark/resultados/java.json"
+  },
+  "escenarios": [
+    {
+      "escenario": "lecturas_saldo",
+      "solicitudes": 10000,
+      "hilos": 32,
+      "duracion_s": 3.44,
+      "solicitudes_por_s": 2909.6,
+      "latencia_ms": {
+        "p50": 8.5,
+        "p90": 20.6,
+        "p95": 28.0,
+        "p99": 43.4,
+        "max": 88.0,
+        "promedio": 10.9
+      },
+      "codigos_http": {
+        "200": 10000
+      }
+    },
+    {
+      "escenario": "debitos_concurrentes",
+      "solicitudes": 10000,
+      "hilos": 32,
+      "duracion_s": 12.34,
+      "solicitudes_por_s": 810.1,
+      "latencia_ms": {
+        "p50": 18.9,
+        "p90": 92.0,
+        "p95": 163.6,
+        "p99": 295.7,
+        "max": 618.1,
+        "promedio": 39.2
+      },
+      "codigos_http": {
+        "201": 10000
+      }
+    },
+    {
+      "escenario": "cuenta_caliente",
+      "solicitudes": 2000,
+      "hilos": 32,
+      "duracion_s": 3.31,
+      "solicitudes_por_s": 604.2,
+      "latencia_ms": {
+        "p50": 23.5,
+        "p90": 141.1,
+        "p95": 212.0,
+        "p99": 367.0,
+        "max": 433.2,
+        "promedio": 52.6
+      },
+      "codigos_http": {
+        "201": 1000,
+        "422": 1000
+      },
+      "saldo_final": 0.0
+    },
+    {
+      "escenario": "debitos_duplicados",
+      "solicitudes": 500,
+      "hilos": 32,
+      "duracion_s": 0.58,
+      "solicitudes_por_s": 863.3,
+      "latencia_ms": {
+        "p50": 20.7,
+        "p90": 90.2,
+        "p95": 120.3,
+        "p99": 164.7,
+        "max": 205.9,
+        "promedio": 35.6
+      },
+      "codigos_http": {
+        "201": 1,
+        "200": 499
+      },
+      "saldo_final": 900.0
+    }
+  ],
+  "verificaciones_ok": 4,
+  "verificaciones_fallidas": [],
+  "recursos": {
+    "arranque_s": 4.56,
+    "memoria_reposo_mib": 157.5,
+    "memoria_max_carga_mib": 206.8,
+    "cpu_max_pct": 202.13,
+    "imagen_mb": 140.3
+  }
+}
