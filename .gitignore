@@ -22,3 +22,5 @@ target/
 Thumbs.db
 *.log
 evidencias/
+__pycache__/
+benchmark/resultados/
