@@ -42,7 +42,16 @@ acreditarse dinero sin pasar por la Saga. Además, cada servicio tendría que re
 | Amazon API Gateway (HTTP API) | Administrado, escala solo, throttling y autorizadores | No puede alcanzar servicios en la red interna de Docker sin VPC Link + balanceador | ~USD 1 por millón de solicitudes + VPC Link/NLB (~USD 16+) |
 | Application Load Balancer | TLS con ACM, health checks, alta disponibilidad | No aplica lógica (token, correlation id) | ~USD 16,4 + LCU + 2 IPv4 (~USD 7,3) |
 
-**Costo de rendimiento medido del gateway:** ver §4 (latencia de lectura directa al servicio vs. a través del gateway).
+**Costo de rendimiento medido del gateway (EC2 real, 5.000 lecturas por camino):**
+
+| Camino | Sol/s | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---|---|---|---|
+| Cliente → cuentas-service (directo, sin gateway) | 1.219 | 10,7 | 28,5 | 41,1 |
+| Cliente → **gateway** → cuentas-service | 709 | 20,5 | 40,3 | 53,4 |
+| **Costo del gateway** | | **+9,8 ms** | +11,8 ms | +12,3 ms |
+
+Medido dentro de la EC2 (el generador compite por CPU con los servicios, por lo que es una cota superior). Frente a una
+transferencia completa (p50 de ~577 ms en AWS), el gateway representa menos del **2 %** del tiempo de respuesta.
 La decisión es técnica (seguridad y trazabilidad centralizadas, servicios internos ocultos) y económica (costo de
 infraestructura cero sobre la EC2 existente); el precio es unos milisegundos por solicitud y la memoria de una JVM.
 
@@ -64,7 +73,7 @@ infraestructura cero sobre la EC2 existente); el precio es unos milisegundos por
 | Demo en vivo, paso 13 (`scripts/demo.sh`) | 100 transferencias simultáneas de 100 desde una cuenta con 5.000 | **Exactamente 50 completadas y 50 rechazadas**; saldo final 0, destino 5.000 |
 | Prueba de carga en CI (`scripts/carga.py`) | **1.000** transferencias simultáneas desde una cuenta que alcanza para 500 | 500 completadas, 500 rechazadas por fondos; saldo 0; dinero conservado |
 | Benchmark (Java y Python) | **2.000** débitos simultáneos sobre una cuenta que alcanza para 1.000 | Exactamente 1.000 débitos y saldo 0 en ambas implementaciones |
-| Prueba de carga en AWS | ver §4 | ver §4 |
+| Prueba de carga en AWS (§4) | **2.000** transferencias simultáneas desde una cuenta que alcanza para 1.000 | Exactamente 1.000 completadas y 1.000 rechazadas; saldo origen 0, destino 100.000 |
 
 ---
 
@@ -107,7 +116,34 @@ Dinero conservado: 204 cuentas, total inicial 2.150.000 = total final 2.150.000,
 Fuente: [`carga-ci-20261209.json`](carga-ci-20261209.json).
 
 ### En AWS (EC2 t3.small real)
-_Pendiente de la ejecución sobre la EC2 (ver sección agregada al final)._
+Generador de carga en **AWS CloudShell** (us-east-1) contra el endpoint público de la EC2 t3.small (2 vCPU, 2 GiB),
+pasando por Internet, el gateway, la Saga, PostgreSQL y SQS real. Recursos muestreados en la instancia con
+`docker stats` vía SSM (sin SSH).
+
+**13.500 solicitudes de transferencia (23.500 solicitudes HTTP), 14/14 verificaciones correctas.**
+Dinero conservado: 304 cuentas, total inicial 3.200.000 = total final 3.200.000, 0 saldos negativos.
+
+| Escenario | Solicitudes | Sol/s | p50 (ms) | p95 (ms) | p99 (ms) | Resultado |
+|---|---|---|---|---|---|---|
+| Carga general (Saga completa) | **10.000** | 65 | 577 | 1.849 | 3.019 | 10.000 COMPLETADA, 0 errores |
+| Lecturas de saldo | 10.000 | 891 | 50 | 100 | 128 | 100 % HTTP 200 |
+| Cuenta caliente | 2.000 | 102 | 385 | 1.137 | 1.553 | 1.000 / 1.000 exactas, saldo 0 |
+| Idempotencia misma clave | 500 | 539 | 60 | 133 | 173 | 1 transferencia (1 débito de 777) |
+| Idempotencia claves repetidas | 1.000 | 278 | 55 | 906 | 1.504 | 200 transferencias exactas |
+
+**Recursos de la EC2 durante la prueba** (CPU en % de 1 vCPU; la instancia tiene 2):
+
+| Contenedor | CPU máx. | Memoria máx. |
+|---|---|---|
+| gateway | 86 % | 216 MiB |
+| cuentas-service | 77 % | 283 MiB |
+| transferencias-service | 76 % | 354 MiB |
+| PostgreSQL | 81 % | 100 MiB |
+| **Host** | ≈ 2 vCPU saturadas | 1.152 de 1.909 MiB usados, 558 disponibles, swap 23 MiB |
+
+**Lectura:** la t3.small soporta ~65 transferencias completas por segundo (≈ 234.000 por hora) con CPU como recurso
+limitante, no la memoria (quedan ~560 MiB libres). Para más rendimiento el siguiente paso es más CPU (t3.medium/c-family)
+o separar PostgreSQL en RDS (§6). Fuente: [`carga-aws-20261209.json`](carga-aws-20261209.json).
 
 ---
 
@@ -188,9 +224,9 @@ Precios on-demand de AWS us-east-1 (aproximados, diciembre de 2026), 730 h/mes.
 | D | ECS Fargate (3 tareas de 0,25 vCPU / 0,5 GB) + ALB + RDS | 3 × USD 9,0 + ALB ~USD 22 + IPv4 ~USD 11 + RDS ~USD 14 | ≈ USD 74 | Alta | Horizontal, sin administrar servidores |
 | E | Lambda + API Gateway HTTP + RDS + RDS Proxy | ~USD 2,9 por millón de solicitudes + RDS ~USD 14 + RDS Proxy ~USD 22 | ≈ USD 36 en reposo | Alta | Automática; *cold start* de Java de varios segundos |
 
-**Costo por transacción con la arquitectura actual (A):** con el rendimiento sostenido medido en CI (~120
-transferencias completas por segundo), una t3.small podría procesar del orden de **300 millones de transferencias al mes**
-por ≈ USD 21, es decir **menos de USD 0,0001 por cada mil transferencias**. El límite real de la t3.small es su
+**Costo por transacción con la arquitectura actual (A):** con el rendimiento sostenido medido **en la EC2 real**
+(~65 transferencias completas por segundo), una t3.small podría procesar del orden de **170 millones de transferencias al mes**
+por ≈ USD 21, es decir **≈ USD 0,00012 por cada mil transferencias**. El límite real de la t3.small es su
 **crédito de CPU** (línea base del 20 % por vCPU): con carga sostenida al 100 % se cobran créditos adicionales
 (~USD 0,05 por vCPU-hora), lo que llevaría a una instancia de la familia m/c.
 
