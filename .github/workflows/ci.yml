@@ -31,9 +31,13 @@ jobs:
           cfn-lint infra/aws/cloudbanking-infra.yaml
       - name: Validar override de docker compose para AWS
         run: |
-          printf 'POSTGRES_ADMIN_PASSWORD=x\nCUENTAS_DB_PASSWORD=x\nTRANSFERENCIAS_DB_PASSWORD=x\nADMIN_TOKEN=x\nAWS_REGION=us-east-1\nSQS_COLA=transferencias-eventos\nLOG_GROUP=/cloud-banking/app\n' > .env
+          printf 'POSTGRES_ADMIN_PASSWORD=x\nCUENTAS_DB_PASSWORD=x\nTRANSFERENCIAS_DB_PASSWORD=x\nADMIN_TOKEN=x\nAWS_REGION=us-east-1\nSQS_COLA=transferencias-eventos\nLOG_GROUP=/cloud-banking/app\nDOMINIO=ejemplo.sslip.io\n' > .env
           docker compose -f docker-compose.yml -f docker-compose.aws.yml config --services
-          docker compose -f docker-compose.yml -f docker-compose.aws.yml config | grep -q "awslogs"
+          docker compose -f docker-compose.yml -f docker-compose.aws.yml config > aws-config.yml
+          grep -q "awslogs" aws-config.yml
+          # Solo HTTPS: el unico puerto publicado al host debe ser 443
+          grep -E '^ +published: ' aws-config.yml
+          test "$(grep -E '^ +published: ' aws-config.yml | tr -d ' "' | sort -u)" = "published:443"
       - name: shellcheck de los scripts
         run: shellcheck -S error infra/aws/*.sh scripts/*.sh db/init/*.sh
 
