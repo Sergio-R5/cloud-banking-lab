@@ -6,7 +6,7 @@ import sys
 java, py = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
 cpus = sys.argv[3] if len(sys.argv) > 3 else "1"
 print("## Benchmark Java/Spring Boot vs Python/FastAPI\n")
-print("Mismo PostgreSQL 16, mismos limites por contenedor ({cpus} vCPU, 768 MB), misma carga y 32 clientes concurrentes.\n")
+print(f"Mismo PostgreSQL 16, mismos limites por contenedor ({cpus} vCPU, 768 MB), misma carga y 32 clientes concurrentes.\n")
 print("| Escenario | Metrica | Java / Spring Boot | Python / FastAPI |")
 print("|---|---|---|---|")
 for ej, ep in zip(java["escenarios"], py["escenarios"]):
