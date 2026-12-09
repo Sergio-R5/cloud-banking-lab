@@ -3,7 +3,7 @@ direction: down
 cliente: "Cliente ficticio\ncurl / Postman"
 ec2: "EC2 · configuración definida" {
   style.fill: "#EFF6FF"
-  gateway: "Gateway\n80 AWS / 8080 local"
+  gateway: "Gateway\n443 AWS (vía Caddy) / 8080 local"
   transferencias: "transferencias-service\nSaga y outbox"
   cuentas: "cuentas-service\nSaldos y movimientos"
   postgres: "PostgreSQL 16\nEsquemas y usuarios separados"
@@ -15,7 +15,7 @@ ec2: "EC2 · configuración definida" {
 }
 sqs: "SQS + DLQ\nEventos finales · deduplicación"
 operacion: "Operación AWS con rol IAM\nSSM: secretos y acceso\nCloudWatch: logs con cid\nS3 privado: evidencias"
-cliente -> ec2.gateway: HTTP
+cliente -> ec2.gateway: "HTTPS 443 · TLS (Caddy)"
 ec2.transferencias -> sqs: Publicar outbox
 sqs -> ec2.cuentas: Consumir
 ec2 -> operacion: "Permisos acotados" {

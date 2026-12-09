@@ -5,10 +5,10 @@ vpc: "VPC 10.20.0.0/16" {
   style.fill: "#EFF6FF"
   igw: Internet Gateway
   publica: "Subred pública 10.20.1.0/24" {
-    ec2: "EC2 · Docker\nGateway / cuentas / transferencias / PostgreSQL\nSG: entrada TCP 80 · sin SSH 22\nIMDSv2 · EBS cifrado"
+    ec2: "EC2 · Docker\nCaddy TLS / gateway / cuentas / transferencias / PostgreSQL\nSG: entrada solo TCP 443 · sin 80 ni SSH 22\nIMDSv2 · EBS cifrado"
   }
   privada: "Subred privada 10.20.2.0/24\nReservada · sin RDS desplegado"
-  igw -> publica.ec2: HTTP 80
+  igw -> publica.ec2: "HTTPS 443 · TLS 1.3"
 }
 servicios: "APIs AWS · HTTPS 443" {
   direction: right
@@ -20,4 +20,4 @@ servicios: "APIs AWS · HTTPS 443" {
 cliente -> vpc.igw: "CIDR permitido configurable"
 vpc.publica.ec2 -> servicios: "Rol IAM temporal · salida 443"
 paquetes: Repositorios de paquetes
-vpc.publica.ec2 -> paquetes: "Salida HTTP 80"
+vpc.publica.ec2 -> paquetes: "Solo salida HTTP 80 (paquetes)"
