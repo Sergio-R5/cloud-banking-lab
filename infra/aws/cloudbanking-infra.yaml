@@ -14,10 +14,10 @@ Parameters:
     Default: t3.small
     AllowedValues: [t3.small, t3.medium]
     Description: t3.small (2 GB) alcanza para PostgreSQL + 3 JVM
-  CidrPermitidoHttp:
+  CidrPermitido:
     Type: String
     Default: 0.0.0.0/0
-    Description: Origenes que pueden llamar al gateway (puerto 80). Restringir a la IP del equipo si se desea.
+    Description: Origenes que pueden llamar a la API por HTTPS (puerto 443). Restringir a la IP del equipo si se desea.
   UrlRepositorio:
     Type: String
     Default: https://github.com/Sergio-R5/cloud-banking-lab.git
@@ -88,19 +88,19 @@ Resources:
       SubnetId: !Ref SubredPublica
       RouteTableId: !Ref TablaRutasPublica
 
-  # Solo HTTP 80 hacia el gateway. SIN puerto 22: la administracion es por Session Manager.
+  # Solo HTTPS 443 (TLS 1.2/1.3 hacia el gateway). SIN puerto 80 ni 22: la administracion es por Session Manager.
   # PostgreSQL y los microservicios no se exponen (solo red interna de Docker).
   SgAplicacion:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Cloud Banking - solo HTTP 80 al gateway, sin SSH
+      GroupDescription: Cloud Banking - solo HTTPS 443, sin HTTP ni SSH
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - IpProtocol: tcp
-          FromPort: 80
-          ToPort: 80
-          CidrIp: !Ref CidrPermitidoHttp
-          Description: Gateway (punto de entrada unico)
+          FromPort: 443
+          ToPort: 443
+          CidrIp: !Ref CidrPermitido
+          Description: HTTPS hacia el gateway (punto de entrada unico)
       SecurityGroupEgress:
         - IpProtocol: tcp
           FromPort: 443
@@ -282,8 +282,8 @@ Resources:
 
 Outputs:
   UrlApi:
-    Description: URL del gateway (punto de entrada unico)
-    Value: !Sub "http://${Instancia.PublicDnsName}"
+    Description: URL HTTPS del gateway (punto de entrada unico)
+    Value: !Join ["", ["https://", !Join ["-", !Split [".", !GetAtt Instancia.PublicIp]], ".sslip.io"]]
   InstanciaId:
     Value: !Ref Instancia
   ColaUrl:

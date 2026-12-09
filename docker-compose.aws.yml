@@ -2,8 +2,9 @@
 #  - Usa Amazon SQS real (credenciales temporales del rol IAM de la EC2, sin claves)
 #  - No levanta el emulador ElasticMQ (perfil "local")
 #  - Envia los logs de cada contenedor a CloudWatch Logs (driver awslogs)
-#  - Publica el gateway en el puerto 80
-# Variables (las escribe infra/aws/arranque-ec2.sh en .env): AWS_REGION, SQS_COLA, LOG_GROUP
+#  - HTTPS en el puerto 443 (Caddy + certificado Let's Encrypt); el gateway ya NO publica puerto
+#  - El puerto 80 no se publica ni se abre en el Security Group
+# Variables (las escribe infra/aws/arranque-ec2.sh en .env): AWS_REGION, SQS_COLA, LOG_GROUP, DOMINIO
 
 services:
   sqs:
@@ -52,11 +53,35 @@ services:
 
   gateway:
     restart: unless-stopped
-    ports: !override
-      - "80:8080"
+    ports: !reset []
     logging:
       driver: awslogs
       options:
         awslogs-region: ${AWS_REGION:?}
         awslogs-group: ${LOG_GROUP:?}
         awslogs-stream: gateway
+
+  # Unico contenedor con puerto publico: termina TLS y reenvia al gateway por la red interna
+  tls:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:?}
+    volumes:
+      - ./infra/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - gateway
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:?}
+        awslogs-group: ${LOG_GROUP:?}
+        awslogs-stream: tls
+
+volumes:
+  caddy_data:
+  caddy_config:

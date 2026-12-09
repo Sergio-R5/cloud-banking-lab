@@ -1,0 +1,28 @@
+# Terminacion TLS (HTTPS 443) delante del gateway, solo en AWS.
+# - Certificado valido de Let's Encrypt para <ip-publica>.sslip.io, obtenido con el reto TLS-ALPN-01
+#   por el mismo puerto 443: el puerto 80 permanece CERRADO en el Security Group.
+# - Si Let's Encrypt no responde, usa un certificado de la CA interna de Caddy (cifrado igual, sin confianza publica).
+# - Renovacion automatica; los certificados se guardan en el volumen caddy_data.
+# DOMINIO lo calcula infra/aws/arranque-ec2.sh a partir de la IP publica (IMDSv2).
+{
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$DOMINIO} {
+	tls {
+		protocols tls1.2 tls1.3
+		issuer acme {
+			disable_http_challenge
+		}
+		issuer internal
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	reverse_proxy gateway:8080
+}

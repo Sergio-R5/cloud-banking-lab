@@ -19,7 +19,7 @@ aws cloudformation validate-template --template-body "file://$(dirname "$0")/clo
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
   --template-file "$(dirname "$0")/cloudbanking-infra.yaml" \
   --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides NombreProyecto="$STACK" TipoInstancia="$TIPO" CidrPermitidoHttp="$CIDR" \
+  --parameter-overrides NombreProyecto="$STACK" TipoInstancia="$TIPO" CidrPermitido="$CIDR" \
   --tags Proyecto=cloud-banking-lab Curso=INFO8002
 
 aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \

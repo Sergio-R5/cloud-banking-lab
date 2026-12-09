@@ -7,7 +7,7 @@
 #   evento en cola (SQS) con duplicado ignorado, y logs con correlation id.
 #
 # Uso:   ./scripts/demo.sh                 (contra http://localhost:8080)
-#        BASE_URL=http://<ip-ec2> ./scripts/demo.sh
+#        BASE_URL=https://<ip-ec2-con-guiones>.sslip.io ./scripts/demo.sh   (AWS, HTTPS 443)
 # Requiere: bash y curl. Lee ADMIN_TOKEN desde el entorno o desde el archivo .env
 # La salida queda tambien en evidencias/demo-<fecha>.log
 # =============================================================================
