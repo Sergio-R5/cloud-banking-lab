@@ -60,7 +60,7 @@ El objetivo general es implementar una API en Java 11 y Spring Boot que permita 
 \textbf{Límites:} no usa fondos, cuentas ni datos personales reales. No implementa una plataforma bancaria productiva, autenticación de clientes bancarios, integración con bancos ni alta disponibilidad. PostgreSQL autoadministrado en EC2 se ajusta a la opción permitida por la pauta para controlar costos. RDS, ALB, Kubernetes y otros servicios no son necesarios para el alcance acordado.
 
 \subsection{Metodología de validación}
-La evaluación combina el análisis de la arquitectura y del código con pruebas unitarias y pruebas de integración en un entorno local reproducible mediante Docker Compose. Este entorno reúne el gateway, los dos microservicios, PostgreSQL y ElasticMQ, que emula la interfaz de Amazon SQS. Las pruebas verifican los estados de las transferencias, los movimientos contables, la conservación del saldo total y la respuesta ante fallas controladas.
+La evaluación combina el análisis de la arquitectura y del código con pruebas unitarias y pruebas de integración en un entorno local reproducible mediante Docker Compose. Este entorno reúne el gateway, los dos microservicios, PostgreSQL y ElasticMQ, que emula la interfaz de Amazon SQS. Las pruebas verifican los estados de las transferencias, los movimientos contables, la conservación del saldo total y la respuesta ante fallas controladas. Además, una prueba de carga con miles de transferencias concurrentes y un benchmark comparativo con Python cuantifican el rendimiento, el uso de recursos y el costo.
 
 La infraestructura AWS se desplegó a partir de su definición en CloudFormation y se validó en operación: la misma demostración de extremo a extremo se ejecutó contra la instancia EC2 con Amazon SQS real, se comprobaron los permisos del rol IAM desde dentro de la instancia y se revisaron la configuración desplegada, los logs en CloudWatch y la auditoría de CloudTrail. Por tanto, los resultados de este informe cubren el entorno local y el entorno AWS. La recuperación de datos desde respaldos queda fuera de las pruebas realizadas.
 
@@ -83,6 +83,28 @@ Amazon SQS y DLQ & Transporte asíncrono y aislamiento de mensajes que fallan re
 La entrada pública usa el puerto 8080 en local y 80 en el override AWS. Los puertos 8081, 8082 y 5432 no se publican al host mediante Compose. Compartir una instancia simplifica el laboratorio, pero concentra el punto de falla. Separar esquemas proporciona propiedad lógica, no aislamiento físico de bases.
 
 Fuentes: \fuente{docs/ARQUITECTURA.md}{Arquitectura}, \fuente{docker-compose.yml}{Compose local} y \fuente{docker-compose.aws.yml}{override AWS}.
+
+\subsection{Propósito y justificación del API Gateway}
+Sin un gateway, el cliente debería conocer la dirección de cada microservicio y los endpoints internos que modifican saldos (débitos, créditos y reversos) quedarían accesibles desde Internet; cualquier cliente podría acreditar fondos sin pasar por la Saga. Además, cada servicio tendría que replicar los controles de acceso y la trazabilidad. El gateway concentra estas responsabilidades en un único componente:
+
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}X@{}}\toprule
+Responsabilidad & Implementación y beneficio \\ \midrule
+Entrada única & Un solo puerto público enruta \archivo{/cuentas/**} y \archivo{/transferencias/**}. Los servicios pueden reubicarse o escalar sin cambiar el contrato con el cliente. \\
+Ocultamiento interno & Las rutas de débito, crédito, reverso y movimientos globales responden 403: solo el orquestador puede mover dinero. \\
+Control de acceso & \archivo{/admin/**} exige \archivo{X-Admin-Token}, comparado en tiempo constante, y el token no se reenvía a los servicios. \\
+Trazabilidad & Genera o propaga \archivo{X-Correlation-Id} y registra método, ruta, estado y duración; una transferencia se sigue en todos los logs mediante cid. \\
+Reducción de superficie & Solo el gateway publica puerto; servicios y base de datos permanecen en la red interna. \\ \bottomrule
+\end{tabularx}
+
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}XX p{2.6cm}@{}}\toprule
+Alternativa & Ventajas & Desventajas & Costo adicional mensual \\ \midrule
+Spring Cloud Gateway (elegida) & Mismo lenguaje y stack; filtros en Java versionados con el código; se ejecuta en la EC2 existente & Una JVM adicional (unos 200 MiB de RAM) & 0 USD \\
+Nginx & Muy liviano & Correlation ID y validación de token requieren módulos o scripts adicionales & 0 USD \\
+Amazon API Gateway & Administrado, escalado automático y limitación de tasa & Requiere VPC Link y balanceador para alcanzar la red interna de Docker & 1 USD por millón de solicitudes más unos 16 USD \\
+Application Load Balancer & TLS con ACM, health checks y alta disponibilidad & No implementa la lógica de token ni de correlación & Unos 24 USD \\ \bottomrule
+\end{tabularx}
+
+El costo de rendimiento del gateway se midió dentro de la instancia EC2 con 5000 lecturas de saldo por cada camino: el acceso directo al servicio de cuentas obtuvo una mediana de 10,7 ms y 1219 solicitudes por segundo, mientras que el acceso a través del gateway obtuvo 20,5 ms y 709 solicitudes por segundo. El gateway agrega \textbf{9,8 ms en la mediana}, una cota superior porque el generador de carga compartía la CPU de la instancia. Frente a una transferencia completa en AWS (mediana de 577 ms, sección~\ref{sec:carga}), representa menos del 2\% del tiempo de respuesta. La decisión se sustenta en argumentos técnicos (seguridad y trazabilidad centralizadas, servicios internos ocultos) y económicos (costo de infraestructura nulo sobre la instancia existente).
 
 \section{Modelo de datos e integridad}
 \begin{figure}[H]\centering
@@ -231,7 +253,7 @@ PostgreSQL se ejecuta dentro de EC2; la subred privada se reserva para una posib
 \subsection{Limitaciones operativas y costos}
 La entrada del gateway usa HTTP, por lo que no ofrece TLS al cliente. Restringir el CIDR al equipo reduce exposición, pero no sustituye cifrado ni autenticación de usuarios. El laboratorio emplea datos ficticios y rutas de administración protegidas por token.
 
-La instancia por defecto es t3.small y concentra PostgreSQL y tres aplicaciones Java. Esta decisión reduce la complejidad del laboratorio, aunque requiere medir el uso de memoria y CPU para determinar su capacidad. La operación en AWS también exige controlar los costos mediante presupuesto, alertas e inventario de recursos: detener EC2 no elimina los cargos asociados al almacenamiento u otros servicios. El volumen se elimina con la instancia, por lo que la conservación de datos y evidencias requiere respaldos externos antes de retirar la infraestructura.
+La instancia por defecto es t3.small y concentra PostgreSQL y tres aplicaciones Java. Esta decisión reduce la complejidad del laboratorio; la prueba de carga en AWS midió su capacidad en unas 65 transferencias completas por segundo, con la CPU como recurso limitante (sección~ef{sec:carga}). La comparación económica con otras arquitecturas se presenta en la sección de análisis de costos. La operación en AWS también exige controlar los costos mediante presupuesto, alertas e inventario de recursos: detener EC2 no elimina los cargos asociados al almacenamiento u otros servicios. El volumen se elimina con la instancia, por lo que la conservación de datos y evidencias requiere respaldos externos antes de retirar la infraestructura.
 
 Los controles descritos se comprobaron sobre la infraestructura desplegada: reglas de red, permisos IAM, cifrado y privacidad del almacenamiento, secretos y recepción de logs. Los resultados se presentan en la subsección de validación operativa en AWS. La instancia se mantuvo bajo un presupuesto mensual de 10 USD con alertas por correo. Fuentes: \fuente{infra/aws/cloudbanking-infra.yaml}{CloudFormation}, \fuente{docs/SEGURIDAD.md}{Seguridad} y scripts de despliegue.
 
@@ -305,12 +327,92 @@ Paso & Caso & Resultado observado en la validación local \\ \midrule\endhead
 9 & ERROR y Circuit Breaker & Apertura, fallo rápido, HALF\_OPEN y CLOSED; saldos finales A=67000/B=38000. \\
 10 & Evento y duplicado & Evento publicado/consumido; republicar no crea otra notificación. \\
 11--12 & Entrada única y trazabilidad & 403 interno, 401 admin sin token, historial y logs con cid. \\
+13 & Concurrencia sobre una cuenta & 100 transferencias simultáneas de 100 desde una cuenta con 5000: exactamente 50 completadas (201) y 50 rechazadas (422); origen 0 y destino 5000. \\
+14 & Idempotencia en paralelo & 30 solicitudes simultáneas con la misma key: las 30 respuestas tienen el mismo UUID y la cuenta registra un único débito. \\
 \bottomrule\end{longtable}
 
 Los saldos de la tabla corresponden a las comprobaciones aprobadas durante la ejecución. La suma inicial de las tres cuentas es 105000 y coincide con el total final (67000 + 38000 + 0). La conservación del total se evalúa una vez que las operaciones han alcanzado sus estados finales. Cada ejecución utiliza sus propios identificadores para evitar mezclar los datos de pruebas anteriores.
 
+Los pasos 13 y 14 se incorporaron después de la revisión del segundo hito para demostrar en vivo la concurrencia sobre una misma cuenta y la idempotencia ante solicitudes simultáneas.
+
+\subsection{Pruebas de carga con miles de transacciones}\label{sec:carga}
+Para evaluar la integridad a una escala mayor que la de la demostración se desarrolló \archivo{scripts/carga.py}, que usa solo la biblioteca estándar de Python y envía todas las solicitudes a través del gateway. Ejecuta cinco escenarios concurrentes y, al terminar, verifica dos invariantes: la suma de saldos de todas las cuentas creadas se conserva y ninguna cuenta queda con saldo negativo. El script termina con código distinto de cero ante cualquier diferencia y se ejecuta en cada cambio del repositorio dentro de la integración continua.
+
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}X@{}}\toprule
+Escenario & Configuración y verificación \\ \midrule
+Carga general & Miles de transferencias aleatorias entre cientos de cuentas; solo se aceptan los estados COMPLETADA o RECHAZADA por fondos insuficientes. \\
+Lecturas & Miles de consultas de saldo concurrentes; todas deben responder 200. \\
+Cuenta caliente & $K$ transferencias simultáneas de 100 desde una cuenta con saldo para $K/2$; deben completarse exactamente $K/2$ y el saldo final debe ser 0. \\
+Idempotencia, misma clave & Cientos de solicitudes simultáneas con la misma key: un único UUID y un único débito. \\
+Idempotencia, claves repetidas & $N$ claves enviadas cinco veces cada una, mezcladas en paralelo: exactamente $N$ transferencias. \\ \bottomrule
+\end{tabularx}
+
+\textbf{Ejecución en AWS.} El 9 de diciembre de 2026 el generador se ejecutó desde AWS CloudShell contra el gateway de la instancia EC2 t3.small (2 vCPU, 2 GiB), con 48 clientes concurrentes, Amazon SQS real y la Saga completa. Se procesaron \textbf{13.500 solicitudes de transferencia (23.500 solicitudes HTTP)} y se aprobaron \textbf{14 de 14 verificaciones}. Las 304 cuentas sumaban 3.200.000 al inicio y al final, sin saldos negativos.
+
+\begin{longtable}{@{}p{3.7cm}rrrrrp{3.4cm}@{}}\toprule
+Escenario & Solic. & Sol/s & p50 ms & p95 ms & p99 ms & Resultado \\ \midrule\endhead
+Carga general & 10.000 & 65 & 577 & 1849 & 3019 & 10.000 COMPLETADA, cero errores \\
+Lecturas de saldo & 10.000 & 891 & 50 & 100 & 128 & 100\% HTTP 200 \\
+Cuenta caliente & 2000 & 102 & 385 & 1137 & 1553 & 1000 completadas y 1000 rechazadas; saldo 0 \\
+Idempotencia, misma clave & 500 & 539 & 60 & 133 & 173 & Una transferencia \\
+Idempotencia, claves repetidas & 1000 & 278 & 55 & 906 & 1504 & 200 transferencias \\
+\bottomrule\end{longtable}
+
+Durante la prueba se muestrearon los recursos de cada contenedor con \archivo{docker stats} mediante Systems Manager, sin SSH. Los valores máximos de CPU, expresados como porcentaje de una vCPU, fueron 86\% en el gateway, 77\% en cuentas, 76\% en transferencias y 81\% en PostgreSQL; las dos vCPU de la instancia quedaron prácticamente saturadas. La memoria máxima fue de 216, 283, 354 y 100 MiB respectivamente, con 1152 de 1909 MiB usados en el host, 558 MiB disponibles y un uso de swap de 23 MiB. \textbf{El recurso limitante de la t3.small es la CPU, no la memoria}: la instancia sostuvo unas 65 transferencias completas por segundo, del orden de 234.000 por hora.
+
+\textbf{Ejecución en integración continua.} En el entorno Docker de GitHub Actions, con ElasticMQ, se ejecutan 4800 solicitudes de transferencia en cada cambio (3000 de carga general, 1000 sobre la cuenta caliente y 800 de idempotencia), con 14 de 14 verificaciones aprobadas y 122 transferencias completas por segundo.
+
+Las mediciones y los recursos se conservan, con la dirección de la instancia enmascarada, en \href{https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/mejoras}{docs/mejoras}.
+
 \subsection{Alcance de los resultados}
-Las pruebas demuestran el comportamiento funcional de la aplicación y sus mecanismos de integridad tanto en el entorno local como en la infraestructura desplegada en AWS, donde además se comprobaron las políticas IAM, la conectividad, la privacidad de S3, los logs y la cola SQS. Quedan fuera de los resultados aprobados la restauración de datos desde un respaldo, el envío efectivo de un mensaje a la DLQ y la medición de capacidad de la instancia bajo carga sostenida.
+Las pruebas demuestran el comportamiento funcional de la aplicación y sus mecanismos de integridad tanto en el entorno local como en la infraestructura desplegada en AWS, donde además se comprobaron las políticas IAM, la conectividad, la privacidad de S3, los logs y la cola SQS, y se midió la capacidad de la instancia con miles de transferencias concurrentes. Quedan fuera de los resultados aprobados la restauración de datos desde un respaldo, el envío efectivo de un mensaje a la DLQ y las pruebas de larga duración (horas) o con picos superiores a la capacidad medida.
+
+\section{Selección tecnológica: Java frente a Python}
+\subsection{Método de comparación}
+Para respaldar la elección del lenguaje con mediciones se implementó en Python 3.12 y FastAPI un prototipo equivalente de las operaciones críticas del servicio de cuentas (\archivo{benchmark/python-cuentas}). El prototipo replica la misma lógica de integridad: advisory lock por transferencia, \texttt{SELECT ... FOR UPDATE}, idempotencia por transferencia y tipo, y restricción de saldo no negativo. Ambas implementaciones se ejecutaron con los mismos límites de CPU y memoria (768 MB), contra la misma instancia de PostgreSQL 16, con el mismo número total de conexiones a la base de datos y la misma carga: 32 clientes y 10.000 operaciones en los escenarios principales, 45.000 operaciones por configuración. Java ejecuta una JVM con hilos; Python ejecuta dos procesos uvicorn por vCPU, porque el GIL impide el paralelismo real con hilos. La prueba es reproducible con \archivo{bash benchmark/run.sh} y se ejecuta en GitHub Actions.
+
+\subsection{Resultados}
+\begin{longtable}{@{}p{3.6cm}p{2.6cm}rrrr@{}}\toprule
+& & \multicolumn{2}{c}{1 vCPU} & \multicolumn{2}{c}{2 vCPU} \\
+Escenario & Métrica & Java & Python & Java & Python \\ \midrule\endhead
+Lecturas (10.000) & sol/s & \textbf{1418} & 1136 & 2910 & \textbf{2995} \\
+ & p50 / p99 ms & 9 / 90 & 14 / 72 & 8,5 / 43 & 8,6 / 33 \\
+Débitos (10.000) & sol/s & \textbf{745} & 639 & 810 & \textbf{1071} \\
+ & p50 / p99 ms & 27 / 162 & 44 / 91 & 19 / 296 & 21 / 130 \\
+Cuenta caliente (2000) & sol/s & 643 & \textbf{833} & 604 & \textbf{739} \\
+Duplicados (500) & sol/s & 693 & \textbf{783} & 863 & \textbf{1048} \\
+Arranque & s & 7,4 & \textbf{1,2} & 4,6 & \textbf{1,5} \\
+Memoria en carga & MiB & 208 & \textbf{106} & 207 & \textbf{182} \\
+Imagen & MB & 140 & \textbf{64} & 140 & \textbf{64} \\
+Corrección & verificaciones & 4/4 & 4/4 & 4/4 & 4/4 \\
+\bottomrule\end{longtable}
+
+El rendimiento es del mismo orden de magnitud. Con una vCPU, Java obtuvo mayor rendimiento y mejor mediana; con dos vCPU, Python escaló mejor en escrituras y presentó colas de latencia (p99) menores. En las escrituras, el cuello de botella es PostgreSQL (bloqueos de fila y confirmaciones), no el lenguaje. Python aventaja claramente a Java en recursos: arranca entre 4 y 6 veces más rápido, usa la mitad de memoria con una vCPU y su imagen pesa menos de la mitad. Java mantiene la memoria estable al agregar CPU, mientras que la memoria de Python crece con cada proceso adicional.
+
+\subsection{Justificación de la elección}
+\begin{enumerate}
+\item \textbf{Requisito y continuidad:} la pauta establece Java 11 y Spring Boot, y el laboratorio anterior del curso ya utilizaba ese stack.
+\item \textbf{Ecosistema integrado para esta arquitectura:} Resilience4j (Circuit Breaker, Retry y timeouts con métricas en Actuator), Spring Cloud Gateway, transacciones declarativas, Flyway y Bean Validation funcionan como un conjunto probado. En Python existen equivalentes, pero son piezas independientes que habría que integrar y validar.
+\item \textbf{Corrección en montos:} el tipado estático y \texttt{BigDecimal} detectan errores de tipo al compilar; en Python el tipado es opcional.
+\item \textbf{Costo equivalente a esta escala:} la diferencia de unos 100 MiB por servicio no obliga a cambiar el tamaño de la instancia ni el costo en Fargate, cuya tarea mínima de 0,5 GB cubre ambas implementaciones.
+\end{enumerate}
+Python sería preferible en una arquitectura serverless, donde un arranque de 1,2 s frente a 4,6--7,4 s reduce el impacto de los arranques en frío, o con cientos de contenedores, donde la memoria por instancia sí incide en el costo.
+
+\section{Análisis de costos y alternativas de despliegue}
+La tabla compara el costo mensual aproximado de cinco arquitecturas con precios bajo demanda de AWS en us-east-1 (diciembre de 2026, 730 horas por mes).
+
+\begin{longtable}{@{}p{3.9cm}p{6.2cm}p{1.7cm}p{2.9cm}@{}}\toprule
+Arquitectura & Componentes principales & USD/mes & Disponibilidad y escalado \\ \midrule\endhead
+A. Actual: una EC2 t3.small con Docker & EC2 15,2; EBS 20 GB 1,6; IPv4 3,7; SQS, CloudWatch y S3 menos de 1 & \textbf{$\approx$ 21} & Una zona; escalado vertical \\
+B. Una EC2 t3.medium & EC2 30,4 más EBS e IPv4 & $\approx$ 36 & Igual que A, con el doble de RAM \\
+C. Dos EC2 t3.small, ALB y RDS & 2 $	imes$ 20,5; ALB 16,4 más LCU y dos IPv4; RDS db.t4g.micro 11,7 más almacenamiento & $\approx$ 85 & Dos zonas; horizontal \\
+D. ECS Fargate, ALB y RDS & Tres tareas de 0,25 vCPU y 0,5 GB (unos 27); ALB unos 22; IPv4 unos 11; RDS unos 14 & $\approx$ 74 & Dos zonas; horizontal sin administrar servidores \\
+E. Lambda, API Gateway y RDS & 2,9 por millón de solicitudes; RDS unos 14; RDS Proxy unos 22 & $\approx$ 36 en reposo & Automático; arranque en frío de Java de varios segundos \\
+\bottomrule\end{longtable}
+
+Con el rendimiento sostenido medido en la EC2 (unas 65 transferencias completas por segundo), la arquitectura A podría procesar del orden de 170 millones de transferencias al mes por unos 21 USD, es decir, alrededor de 0,00012 USD por cada mil transferencias. Su límite es la CPU con créditos de la familia t3 (línea base del 20\% por vCPU); una carga sostenida al 100\% consume créditos adicionales y justificaría una instancia de las familias m o c.
+
+Para un laboratorio con tráfico bajo y presupuesto limitado, la arquitectura A es la opción adecuada: cuesta unas cuatro veces menos que C o D. Si el sistema evolucionara a producción, el siguiente paso sería C o D para eliminar el punto único de falla, junto con RDS para respaldos automáticos, con un costo adicional estimado de 55 a 65 USD mensuales.
 
 \section{Gestión, dificultades y mitigaciones}
 El proyecto se organiza en cuatro áreas complementarias: gestión, desarrollo backend, infraestructura y seguridad, y bases de datos. Esta distribución permite abordar la aplicación, el entorno de ejecución y la integridad de los datos como partes de una misma solución. La integración se apoya en el control de versiones, la documentación técnica y los procedimientos de prueba reproducibles.
@@ -324,9 +426,9 @@ La documentación conjunta relaciona la arquitectura con las decisiones de imple
 \section{Conclusiones}
 La implementación revisada reúne los componentes requeridos para estudiar transferencias distribuidas: propiedad de datos por servicio, Saga persistida, idempotencia y publicación con outbox. Separar el circuito de créditos permite observar fallas controladas sin bloquear innecesariamente la verificación y la compensación.
 
-La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. La restauración desde respaldos constituye la siguiente etapa para evaluar la operación de la solución.
+La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. A escala, 13.500 transferencias concurrentes en AWS conservaron el total de dinero, sin saldos negativos ni movimientos duplicados, incluidas 2000 transferencias simultáneas sobre una misma cuenta y cientos de solicitudes repetidas con la misma key. La comparación con un prototipo en Python mostró un rendimiento del mismo orden y un menor consumo de recursos en Python; la elección de Java se sostiene por el ecosistema integrado de resiliencia, el tipado para montos y un costo de infraestructura equivalente a esta escala. La restauración desde respaldos constituye la siguiente etapa para evaluar la operación de la solución.
 
-El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, entrada HTTP, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Una evolución de alcance requeriría resolver esas limitaciones, medir capacidad y fortalecer reconciliación y operación antes de atribuir garantías productivas.
+El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, entrada HTTP, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Con unos 21 USD mensuales, la arquitectura actual es cuatro veces más económica que las alternativas con alta disponibilidad. Una evolución de alcance requeriría resolver esas limitaciones, migrar a varias zonas con balanceador y RDS, y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
 \section{Referencias}
 \begin{enumerate}
@@ -335,6 +437,8 @@ El diseño es adecuado al propósito académico con límites explícitos: una so
 \item \fuente{docs/ARQUITECTURA.md}{Arquitectura}, \fuente{docs/SAGA.md}{Saga}, \fuente{docs/RESILIENCIA.md}{Resiliencia} y \fuente{docs/SEGURIDAD.md}{Seguridad}. Documentación técnica del equipo.
 \item \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/81ce1f48570d2ee04fb7f0fce7c30f11d71e11be/docs/pm/VALIDACION_LOCAL.md}{Validación funcional integrada} y \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/81ce1f48570d2ee04fb7f0fce7c30f11d71e11be/docs/pm/PRUEBAS_ADICIONALES.md}{pruebas adicionales de integración}. Procedimientos, registros y resultados experimentales.
 \item \href{https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/evidencias-aws}{Evidencias de validación en AWS}. Demostración contra la EC2, prueba de permisos IAM, infraestructura desplegada y eventos de CloudTrail, con identificadores enmascarados.
+\item \href{https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/mejoras}{Informe de mejoras, pruebas de carga y benchmark}. Mediciones en CI y AWS, comparación Java/Python y análisis de costos.
+\item \href{https://aws.amazon.com/ec2/pricing/on-demand/}{AWS: precios bajo demanda de EC2}, \href{https://aws.amazon.com/fargate/pricing/}{Fargate}, \href{https://aws.amazon.com/rds/postgresql/pricing/}{RDS}, \href{https://aws.amazon.com/elasticloadbalancing/pricing/}{Elastic Load Balancing} y \href{https://aws.amazon.com/api-gateway/pricing/}{API Gateway}. Región us-east-1.
 \item \href{https://d2lang.com/tour/install/}{D2: documentación oficial}. Herramienta de Terrastruct utilizada para elaborar los diagramas, cuyas fuentes editables se conservan en el repositorio.
 \end{enumerate}
 \end{document}
