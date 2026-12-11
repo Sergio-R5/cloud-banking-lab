@@ -1,0 +1,46 @@
+# Respaldo y restauracion en AWS (issue #21) - 11-12-2026 01:58 UTC
+# Ejecutado en la EC2 del stack cloud-banking mediante Systems Manager (sin SSH).
+# Nombre del bucket enmascarado como <bucket>.
+
+== Regla de ciclo de vida del bucket
+RetencionRespaldos14Dias Enabled respaldos/ 14
+
+== Respaldo (systemctl start cloud-banking-respaldo.service)
+Respaldo: respaldos/20261211-015807/banking.dump (58100 bytes)
+Metricas: cuentas=7 saldo_total=111000.00 saldos_negativos=0 movimientos=118 transferencias=112 outbox=112
+Subido a s3://<bucket>/respaldos/20261211-015807/ (cifrado AES256)
+Finished cloud-banking-respaldo.service - Cloud Banking Lab - respaldo de la base hacia S3.
+
+== Objetos en S3
+2026-12-11 01:58:10 58100 respaldos/20261211-015807/banking.dump
+2026-12-11 01:58:10   280 respaldos/20261211-015807/manifiesto.txt
+ServerSideEncryption: AES256
+
+== Manifiesto
+fecha_utc=20261211-015807
+bytes=58100
+sha256=301b048b51013133658fbab72bb5aa5a657e9e7c0669f999d244750839d925ae
+esquemas=cuentas,transferencias
+metricas=cuentas=7 saldo_total=111000.00 saldos_negativos=0 movimientos=118 transferencias=112 outbox=112
+estable=si
+
+== Prueba de restauracion (scripts/restaurar.sh, base aparte banking_restaurada)
+OK - SHA-256 del respaldo coincide con el manifiesto
+restaurado en 1 s
+manifiesto: cuentas=7 saldo_total=111000.00 saldos_negativos=0 movimientos=118 transferencias=112 outbox=112
+restaurada: cuentas=7 saldo_total=111000.00 saldos_negativos=0 movimientos=118 transferencias=112 outbox=112
+OK - metricas restauradas = metricas del respaldo
+OK - sin saldos negativos
+OK - todos los movimientos pertenecen a una cuenta
+OK - sin movimientos duplicados por transferencia y tipo
+OK - cada transferencia completada conserva su historial
+base de prueba banking_restaurada eliminada
+== RESULTADO: 0 fallas
+RESTAURACION VERIFICADA
+
+== Timer diario
+NEXT                        UNIT
+Fri 2026-12-11 03:00:00 UTC cloud-banking-respaldo.timer
+
+== API tras la instalacion
+GET /transferencias -> 200 (HTTPS 443)

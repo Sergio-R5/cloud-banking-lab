@@ -11,6 +11,7 @@ nombre del bucket) están **enmascarados**; las versiones completas quedan en el
 | Infraestructura desplegada: stack, EC2 (IMDSv2, sin llave SSH, disco cifrado), SG (solo 80; reemplazado por 443 el 09-12-2026), política IAM, SQS (SSE + DLQ), SSM SecureString, S3 (bloqueo público + cifrado), CloudWatch Logs, Budget | [infra-aws-20261203.txt](infra-aws-20261203.txt) | 03-12-2026 | 18 recursos `CREATE_COMPLETE` |
 | Auditoría CloudTrail de las acciones de administración | [cloudtrail-eventos-20261203.txt](cloudtrail-eventos-20261203.txt) | 03-12-2026 | 12 eventos del proyecto |
 | **Solo HTTPS 443**: SG con única regla TCP 443, TLS 1.3 con certificado Let's Encrypt, HSTS, TLS 1.1 rechazado, puerto 80 cerrado y demo completa por HTTPS | [https-443-20261209.txt](https-443-20261209.txt) | 09-12-2026 | **55 OK, 0 fallas** |
+| Respaldo diario a S3 (timer systemd 03:00 UTC, retención 14 días) y restauración verificada en la EC2: 0 fallas | [respaldo-aws-20261211.txt](respaldo-aws-20261211.txt) | 11-12-2026 | `RESTAURACION VERIFICADA` |
 
 ## Qué demuestran (para el informe)
 - La **misma demo** que se valida en local y en CI pasa **contra AWS**, con **Amazon SQS real** (outbox → SQS → consumidor, duplicado ignorado).

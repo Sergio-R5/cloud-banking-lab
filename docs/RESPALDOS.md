@@ -11,6 +11,12 @@ La base `banking` vive en el volumen de la EC2. Si se elimina o reemplaza la ins
 | Retención | 14 días en S3 (regla de ciclo de vida) y los 7 más recientes en la instancia (`respaldos/`, ignorado por git). |
 | RPO / RTO | RPO 24 h. La restauración de miles de registros tarda menos de 1 s; el RTO está dominado por levantar el stack (unos 5 min). |
 
+## Estado en AWS
+
+Activo desde el 11-12-2026 ([evidencia](evidencias-aws/respaldo-aws-20261211.txt)): primer respaldo subido a S3 cifrado, restauración verificada con 0 fallas y timer programado a las 03:00 UTC.
+
+En el stack actual, la regla de retención y el timer se aplicaron directamente (CLI y Systems Manager), no con una actualización de CloudFormation. Actualizar el stack habría reemplazado la EC2, porque la plantilla resuelve la AMI más reciente de Amazon Linux y había una nueva, y eso habría cambiado la IP y la URL de la API. Un despliegue nuevo crea todo desde la plantilla.
+
 ## Uso
 
 Local:
