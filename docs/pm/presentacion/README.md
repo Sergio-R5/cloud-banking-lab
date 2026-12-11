@@ -1,22 +1,22 @@
 # Presentación Cloud Banking Lab
 
-La presentación comercial y técnica preliminar del Equipo Alan Turing resume el informe. Sus 25 diapositivas explican el problema, el valor educativo, la selección tecnológica, el funcionamiento y los resultados, con el diseño AWS minimalista.
+La presentación comercial y técnica preliminar del Equipo Alan Turing resume el informe. Sus 27 diapositivas explican el problema, el valor educativo, la selección tecnológica, el funcionamiento y los resultados, con el diseño AWS minimalista.
 
 - [PowerPoint editable](presentacion.pptx): textos, formas y notas del expositor.
 - [PDF para compartir](presentacion.pdf): conserva la apariencia sin depender de las fuentes instaladas.
-- [Arquitectura en D2 de Terrastruct](../../diagramas/presentacion_arquitectura.d2) y [SVG](../../diagramas/presentacion_arquitectura.svg): fuentes del diagrama de la diapositiva 6. En el PowerPoint se inserta un PNG incrustado, sin enlaces externos ni versiones SVG alternativas.
+- [Arquitectura en D2 de Terrastruct](../../diagramas/presentacion_arquitectura.d2) y [SVG](../../diagramas/presentacion_arquitectura.svg): fuentes del diagrama de la diapositiva de componentes. En el PowerPoint se inserta un PNG incrustado, sin enlaces externos ni versiones SVG alternativas.
 
-## Secuencia
+## Secuencia por rol
 
-| Diapositivas | Contenido |
-|---|---|
-| 1–6 | Portada, introducción, propuesta de valor, objetivos, tecnología y **Java frente a Python medido** |
-| 7–11 | Arquitectura, **justificación del API Gateway**, transferencia exitosa, datos y API |
-| 12–14 | Saga, resiliencia y notificaciones |
-| 15–17 | Infraestructura AWS, prueba de permisos IAM y **acceso solo por HTTPS (puerto 443)** |
-| 18–22 | Método de evaluación, resultados funcionales, concurrencia, **carga en AWS (13.500 transferencias)** y recuperación |
-| 23 | **Costo frente a alternativas en AWS** |
-| 24–25 | Limitaciones y conclusiones |
+La presentación está dividida por integrante: cada diapositiva muestra arriba a la derecha quién la expone, y las notas del expositor indican el tiempo. El guion completo está en [GUION_POR_ROL.md](GUION_POR_ROL.md).
+
+| Diapositivas | Expone | Contenido |
+|---|---|---|
+| 1–5 | Ulises Estepa · Project Manager | Portada, quién expone cada parte, introducción, propuesta de valor y objetivos |
+| 6–14 | Maximiliano Rubio · Backend | Java, **Java frente a Python medido**, arquitectura, **API Gateway**, flujo, API, Saga, resiliencia y notificaciones |
+| 15–20 | Martín Vera · Base de datos | Modelo de datos, método de validación, resultados, concurrencia, recuperación y **respaldos** |
+| 21–25 | Sergio Rubio · Cloud Security | Infraestructura AWS, permisos IAM, **HTTPS 443**, **carga en AWS** y **costos** |
+| 26–27 | Ulises Estepa · Project Manager | Limitaciones y conclusiones |
 
 La paleta usa azul #232F3E, naranja #FF9900, blanco y gris claro. Las fuentes son Inter y JetBrains Mono; si el equipo no las tiene, se pueden instalar desde sus distribuciones oficiales: [Inter](https://github.com/rsms/inter/releases/tag/v4.1) y [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
 
@@ -24,4 +24,4 @@ Los ejemplos ilustrativos se identifican como tales. Los resultados medidos proc
 
 Las notas contienen indicaciones para exponer y enlaces de respaldo. Antes de presentar, ensayar la selección y el ritmo de las diapositivas junto con el [guion de demostración](../GUION_DEMO.md).
 
-Las diapositivas 6, 8, 17, 21 y 23 se agregaron tras la revisión del segundo hito; sus cifras y fuentes están en [docs/mejoras/INFORME_MEJORAS.md](../../mejoras/INFORME_MEJORAS.md).
+Las diapositivas de Java frente a Python, API Gateway, HTTPS, carga, respaldos y costos se agregaron tras la revisión del segundo hito; sus cifras y fuentes están en [docs/mejoras/INFORME_MEJORAS.md](../../mejoras/INFORME_MEJORAS.md).

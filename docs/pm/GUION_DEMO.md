@@ -10,7 +10,9 @@ Tiempo objetivo: 10 minutos de exposición/demo y 5 de preguntas. Fechas de ensa
 4. Copiar a disco local PDF, diagramas, capturas y video real de respaldo; probar su reproducción sin red. No depender de S3 durante el Plan B.
 5. Un operador ejecuta `bash scripts/demo.sh` desde la raíz con entorno configurado. En AWS usar BASE_URL y ADMIN_TOKEN según README, sin imprimir el secreto. No lanzar dos scripts a la vez.
 
-## Secuencia de 10 minutos
+## Demo en vivo (si se pide)
+
+La exposición principal sigue el [guion por rol](presentacion/GUION_POR_ROL.md). Esta secuencia sirve si el profesor pide la demo completa en vivo.
 
 | Tiempo | Quién | Material / qué mostrar | Qué explicar y transición |
 |---|---|---|---|
@@ -18,7 +20,7 @@ Tiempo objetivo: 10 minutos de exposición/demo y 5 de preguntas. Fechas de ensa
 | 0:40–1:25 | PM | Arquitectura y alcance | Gateway único, dos servicios de dominio, esquemas separados, SQS. Una EC2 limita costos y disponibilidad. Ceder a Backend |
 | 1:25–2:15 | Backend | Saga y resiliencia | Estado persistido, verificar antes de compensar, tres intentos totales, circuito de créditos separado |
 | 2:15–3:05 | Database | Modelo de datos | Transacción local, bloqueo de cuenta, unicidad por transferencia/tipo y event_id. Total inicial de esta ejecución: 105000 |
-| 3:05–3:55 | Security | Diagrama de red y controles reales disponibles | Puerto 80, sin 22, rol temporal, SSM y logs. Mostrar solo evidencias reales y su fecha |
+| 3:05–3:55 | Security | Diagrama de red y controles reales disponibles | Solo HTTPS 443 (80 cerrado), sin 22, rol temporal, SSM y logs. Mostrar solo evidencias reales y su fecha |
 | 3:55–4:20 | Backend (operador) | Ejecutar demo.sh; pasos 0–3 | Espera de salud, cuentas nuevas, saldos y validaciones. No leer todo el log |
 | 4:20–5:00 | Backend + Database | Pasos 4–6 | A 100000/B 5000 pasan a 70000/35000. Rechazo mantiene saldo. Misma key devuelve mismo UUID; otro monto 409 |
 | 5:00–5:45 | Backend | Paso 7 | Destino bloqueado: débito y reverso de la misma transferencia. COMPENSADA no significa pago al destino |
@@ -48,7 +50,7 @@ Disparador: gateway sin respuesta o red/terminal bloqueada durante 30 s. PM dice
 | Backend | ¿Tres reintentos? | Son tres intentos totales: inicial y hasta dos reintentos con esperas 300/600 ms. OPEN puede detener antes |
 | Backend | ¿Qué ocurre si todo está caído? | Mantener EN_REVISION cuando no se puede verificar; recuperación posterior. No prometer resolución inmediata |
 | Security | ¿Quién accede a AWS? | El rol de instancia usa credenciales temporales y permisos acotados; Session Manager administra sin puerto 22 |
-| Security | ¿Puerto 80 basta para un banco? | Es una exposición de laboratorio con datos ficticios. TLS y autenticación de clientes son mejoras necesarias para otro alcance |
+| Security | ¿Por qué HTTPS y no el puerto 80? | Con HTTP los montos y el token viajan en texto plano. Ahora solo entra HTTPS 443 con TLS 1.3 y certificado de Let's Encrypt; el 80 está cerrado. Falta autenticación de clientes para un banco real |
 | Security | ¿Un issue cerrado prueba que AWS funciona? | No. Mostrar recursos y logs reales con fecha, además de la plantilla |
 | Database | ¿Cómo evitan saldo negativo? | Bloqueo SELECT FOR UPDATE, validación y CHECK saldo>=0 en transacción local |
 | Database | ¿Qué protege cada idempotencia? | Key evita duplicar solicitud; transferencia/tipo evita duplicar dinero; event_id evita duplicar consumo |
