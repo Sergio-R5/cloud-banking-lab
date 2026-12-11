@@ -64,6 +64,19 @@ Regla para ceder la palabra: cada uno termina nombrando al siguiente y su tema, 
 | 26 | Limitaciones | Fondos ficticios y sin autenticación de clientes; una sola instancia es punto único de falla. Siguiente: DLQ, pruebas largas y RDS. |
 | 27 | Conclusiones | La Saga completa o compensa; la integridad se comprobó con 13.500 transferencias; los datos son recuperables y el acceso es solo HTTPS. Abrir preguntas. |
 
+## Anexo para preguntas · Ulises Estepa
+
+Las diapositivas 28–33 no se exponen en los 10 minutos. Ulises las abre si el profesor pide ver el código o los resultados.
+
+| # | Diapositiva | Cuándo mostrarla |
+|---|---|---|
+| 28 | Demo completa en AWS por HTTPS | "¿Funciona de verdad en la nube?" |
+| 29 | Prueba de carga por HTTPS: 14/14 | "¿Lo probaron con miles de transacciones?" |
+| 30 | La Saga verifica antes de compensar | "¿Qué pasa si se pierde la respuesta del crédito?" |
+| 31 | Bloqueo del saldo con FOR UPDATE | "¿Cómo evitan que dos transferencias gasten el mismo saldo?" |
+| 32 | Idempotencia con Idempotency-Key | "¿Y si el cliente reintenta la misma transferencia?" |
+| 33 | Circuit breaker y entrada HTTPS | "¿Cómo se configuró la resiliencia y el puerto seguro?" |
+
 ## Preguntas (5 min)
 
 Responde quien expuso ese tema. Ejemplos frecuentes y respuestas breves en [GUION_DEMO.md](../GUION_DEMO.md#preguntas-probables-y-respuestas-por-rol).

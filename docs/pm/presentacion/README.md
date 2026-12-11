@@ -1,6 +1,6 @@
 # Presentación Cloud Banking Lab
 
-La presentación comercial y técnica preliminar del Equipo Alan Turing resume el informe. Sus 27 diapositivas explican el problema, el valor educativo, la selección tecnológica, el funcionamiento y los resultados, con el diseño AWS minimalista.
+La presentación comercial y técnica preliminar del Equipo Alan Turing resume el informe. Sus 33 diapositivas explican el problema, el valor educativo, la selección tecnológica, el funcionamiento y los resultados, con el diseño AWS minimalista.
 
 - [PowerPoint editable](presentacion.pptx): textos, formas y notas del expositor.
 - [PDF para compartir](presentacion.pdf): conserva la apariencia sin depender de las fuentes instaladas.
@@ -17,6 +17,7 @@ La presentación está dividida por integrante: cada diapositiva muestra arriba 
 | 15–20 | Martín Vera · Base de datos | Modelo de datos, método de validación, resultados, concurrencia, recuperación y **respaldos** |
 | 21–25 | Sergio Rubio · Cloud Security | Infraestructura AWS, permisos IAM, **HTTPS 443**, **carga en AWS** y **costos** |
 | 26–27 | Ulises Estepa · Project Manager | Limitaciones y conclusiones |
+| 28–33 | Ulises Estepa · Project Manager | **Anexo para preguntas:** capturas de la demo y de la prueba de carga en AWS por HTTPS, y del código de la Saga, el bloqueo del saldo, la idempotencia, el circuit breaker y HTTPS ([capturas/](capturas/)) |
 
 La paleta usa azul #232F3E, naranja #FF9900, blanco y gris claro. Las fuentes son Inter y JetBrains Mono; si el equipo no las tiene, se pueden instalar desde sus distribuciones oficiales: [Inter](https://github.com/rsms/inter/releases/tag/v4.1) y [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
 
