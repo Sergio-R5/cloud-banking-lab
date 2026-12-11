@@ -62,7 +62,7 @@ El objetivo general es implementar una API en Java 11 y Spring Boot que permita 
 \subsection{Metodología de validación}
 La evaluación combina el análisis de la arquitectura y del código con pruebas unitarias y pruebas de integración en un entorno local reproducible mediante Docker Compose. Este entorno reúne el gateway, los dos microservicios, PostgreSQL y ElasticMQ, que emula la interfaz de Amazon SQS. Las pruebas verifican los estados de las transferencias, los movimientos contables, la conservación del saldo total y la respuesta ante fallas controladas. Además, una prueba de carga con miles de transferencias concurrentes y un benchmark comparativo con Python cuantifican el rendimiento, el uso de recursos y el costo.
 
-La infraestructura AWS se desplegó a partir de su definición en CloudFormation y se validó en operación: la misma demostración de extremo a extremo se ejecutó contra la instancia EC2 con Amazon SQS real, se comprobaron los permisos del rol IAM desde dentro de la instancia y se revisaron la configuración desplegada, los logs en CloudWatch y la auditoría de CloudTrail. Por tanto, los resultados de este informe cubren el entorno local y el entorno AWS. La recuperación de datos desde respaldos queda fuera de las pruebas realizadas.
+La infraestructura AWS se desplegó a partir de su definición en CloudFormation y se validó en operación: la misma demostración de extremo a extremo se ejecutó contra la instancia EC2 con Amazon SQS real, se comprobaron los permisos del rol IAM desde dentro de la instancia y se revisaron la configuración desplegada, los logs en CloudWatch y la auditoría de CloudTrail. Por tanto, los resultados de este informe cubren el entorno local y el entorno AWS. La restauración de respaldos se verifica de forma automática en cada integración continua.
 
 \section{Arquitectura y decisiones de diseño}
 El sistema usa dos microservicios de dominio y un gateway, que constituye el punto de entrada de las solicitudes. El servicio de cuentas administra saldos y movimientos; el de transferencias coordina la operación completa. La comunicación síncrona permite solicitar y verificar movimientos, mientras que la comunicación asíncrona propaga el resultado final mediante eventos. La figura presenta esta arquitectura y su correspondencia con los servicios previstos para AWS.
@@ -164,6 +164,18 @@ POST /cuentas
 POST /transferencias
 Idempotency-Key: demo-clave-unica
 {"cuentaOrigen":1,"cuentaDestino":2,"monto":30000}
+
+HTTP/2 201   (respuesta resumida)
+{"id":"607d4e0d-...","cuentaOrigen":1,"cuentaDestino":2,
+ "monto":30000.00,"estado":"COMPLETADA",
+ "motivo":"Credito aplicado en cuenta 2",
+ "correlationId":"0e08db46-..."}
+
+POST /transferencias   (otra key; monto mayor que el saldo)
+HTTP/2 422
+{"id":"66340fc6-...","estado":"RECHAZADA",
+ "codigoMotivo":"FONDOS_INSUFICIENTES",
+ "motivo":"Saldo insuficiente en la cuenta 3 (disponible 0.00, ...)"}
 \end{lstlisting}
 \end{minipage}
 La respuesta de transferencia incluye un identificador UUID, el estado de la operación y un motivo cuando corresponde. Una transferencia exitosa devuelve HTTP 201 y estado \archivo{COMPLETADA}; el identificador permite consultar posteriormente su historial.
@@ -269,10 +281,24 @@ Se descartó un Application Load Balancer con certificado de ACM porque exige un
 \subsection{Limitaciones operativas y costos}
 La entrada cifrada no sustituye la autenticación de usuarios: restringir el CIDR al equipo reduce la exposición, pero las funciones de laboratorio no autentican clientes. El laboratorio emplea datos ficticios y rutas de administración protegidas por token.
 
-La instancia por defecto es t3.small y concentra PostgreSQL y tres aplicaciones Java. Esta decisión reduce la complejidad del laboratorio; la prueba de carga en AWS midió su capacidad en unas 65 transferencias completas por segundo, con la CPU como recurso limitante (sección~
-ef{sec:carga}). La comparación económica con otras arquitecturas se presenta en la sección de análisis de costos. La operación en AWS también exige controlar los costos mediante presupuesto, alertas e inventario de recursos: detener EC2 no elimina los cargos asociados al almacenamiento u otros servicios. El volumen se elimina con la instancia, por lo que la conservación de datos y evidencias requiere respaldos externos antes de retirar la infraestructura.
+La instancia por defecto es t3.small y concentra PostgreSQL y tres aplicaciones Java. Esta decisión reduce la complejidad del laboratorio; la prueba de carga en AWS midió su capacidad en unas 65 transferencias completas por segundo, con la CPU como recurso limitante (sección~\ref{sec:carga}). La comparación económica con otras arquitecturas se presenta en la sección de análisis de costos. La operación en AWS también exige controlar los costos mediante presupuesto, alertas e inventario de recursos: detener EC2 no elimina los cargos asociados al almacenamiento u otros servicios. El volumen se elimina con la instancia; por eso la base se respalda a diario en S3 (sección~\ref{sec:respaldos}).
 
 Los controles descritos se comprobaron sobre la infraestructura desplegada: reglas de red, permisos IAM, cifrado y privacidad del almacenamiento, secretos y recepción de logs. Los resultados se presentan en la subsección de validación operativa en AWS. La instancia se mantuvo bajo un presupuesto mensual de 10 USD con alertas por correo. Fuentes: \fuente{infra/aws/cloudbanking-infra.yaml}{CloudFormation}, \fuente{docs/SEGURIDAD.md}{Seguridad} y scripts de despliegue.
+
+\subsection{Respaldos y restauración de la base}\label{sec:respaldos}
+El volumen de la EC2 desaparece si se elimina la instancia, como ocurrió al reemplazarla para habilitar HTTPS. Por eso la base se respalda fuera de la instancia y la restauración se prueba de forma automática.
+
+\begin{longtable}{@{}p{3.6cm}p{11.0cm}@{}}\toprule
+Aspecto & Decisión \\ \midrule\endhead
+Método & \archivo{pg\_dump} en formato custom de los esquemas \archivo{cuentas} y \archivo{transferencias} en una sola instantánea; así ambos esquemas quedan consistentes entre sí y cada uno puede restaurarse por separado con \archivo{pg\_restore -n}. \\
+Control de integridad & Un manifiesto con el SHA-256 del archivo y métricas de control: número de cuentas, suma de saldos, movimientos, transferencias y eventos outbox. \\
+Frecuencia & Diaria, a las 03:00 UTC, con un timer de systemd que se instala al arrancar la EC2. También se ejecuta a mano antes de eliminar el stack. \\
+Ubicación & El bucket S3 privado del proyecto, bajo el prefijo \archivo{respaldos/}, con cifrado AES256, acceso público bloqueado y política que exige TLS. El rol de la EC2 solo puede escribir y leer en ese bucket. \\
+Retención & 14 días en S3 mediante una regla de ciclo de vida, y los 7 respaldos más recientes en la instancia. \\
+Prueba de restauración & \archivo{scripts/restaurar.sh} restaura el respaldo en una base aparte, sin tocar la base en uso, y verifica el SHA-256, que las métricas coincidan con el manifiesto, que no haya saldos negativos, movimientos huérfanos ni duplicados, y que cada transferencia completada conserve su historial. \\
+\bottomrule\end{longtable}
+
+La prueba se ejecuta en cada integración continua, después de la carga de miles de transferencias. En la última ejecución se respaldaron y restauraron 211 cuentas, 7320 movimientos, 4212 transferencias y 4212 eventos outbox. La suma de saldos restaurada (2.261.000) coincidió con la original y las cinco verificaciones pasaron. El objetivo de punto de recuperación es de 24 horas; para un laboratorio con datos ficticios es suficiente, y en producción se usaría RDS con respaldos automáticos y recuperación a un punto en el tiempo. Fuentes: \fuente{scripts/respaldo.sh}{respaldo.sh}, \fuente{scripts/restaurar.sh}{restaurar.sh} y \fuente{docs/RESPALDOS.md}{RESPALDOS.md}.
 
 \section{Evaluación experimental y resultados}
 \subsection{Pruebas unitarias y comportamiento del circuito}
@@ -323,7 +349,7 @@ En cada ronda concurrente completaron 33 transferencias de 30 y se rechazaron 17
 
 La prueba de interrupción partió de una transferencia en estado DEBITADA. Al detener el servicio de cuentas, la operación pasó a EN\_REVISION. Después de reiniciarlo, el proceso periódico de reconciliación llevó la transferencia a COMPLETADA y los saldos quedaron en 900 y 100, sin duplicar movimientos. Este resultado muestra que la información persistida permite retomar la operación cuando vuelve a estar disponible el servicio.
 
-El procedimiento y los resultados detallados se conservan en \archivo{docs/pm/VALIDACION.md} y \archivo{docs/pm/validacion/}. La automatización se encuentra en \archivo{scripts/pruebas-integracion.py}. La recuperación del servicio evaluada aquí utiliza la base de datos existente; no equivale a restaurar los datos desde un respaldo.
+El procedimiento y los resultados detallados se conservan en \archivo{docs/pm/VALIDACION.md} y \archivo{docs/pm/validacion/}. La automatización se encuentra en \archivo{scripts/pruebas-integracion.py}. La recuperación del servicio evaluada aquí utiliza la base de datos existente; la restauración desde un respaldo se evalúa por separado (sección~\ref{sec:respaldos}).
 
 \subsection{Procedimiento reproducible y resultados de referencia}
 \begin{minipage}{\textwidth}
@@ -383,7 +409,7 @@ Durante la prueba se muestrearon los recursos de cada contenedor con \texttt{doc
 Las mediciones y los recursos se conservan, con la dirección de la instancia enmascarada, en \href{https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/mejoras}{docs/mejoras}.
 
 \subsection{Alcance de los resultados}
-Las pruebas demuestran el comportamiento funcional de la aplicación y sus mecanismos de integridad tanto en el entorno local como en la infraestructura desplegada en AWS, donde además se comprobaron las políticas IAM, la conectividad, la privacidad de S3, los logs y la cola SQS, y se midió la capacidad de la instancia con miles de transferencias concurrentes. Quedan fuera de los resultados aprobados la restauración de datos desde un respaldo, el envío efectivo de un mensaje a la DLQ y las pruebas de larga duración (horas) o con picos superiores a la capacidad medida.
+Las pruebas demuestran el comportamiento funcional de la aplicación y sus mecanismos de integridad tanto en el entorno local como en la infraestructura desplegada en AWS, donde además se comprobaron las políticas IAM, la conectividad, la privacidad de S3, los logs y la cola SQS, y se midió la capacidad de la instancia con miles de transferencias concurrentes. Quedan fuera de los resultados aprobados el envío efectivo de un mensaje a la DLQ y las pruebas de larga duración (horas) o con picos superiores a la capacidad medida.
 
 \section{Selección tecnológica: Java frente a Python}
 \subsection{Método de comparación}
@@ -444,7 +470,7 @@ La documentación conjunta relaciona la arquitectura con las decisiones de imple
 \section{Conclusiones}
 La implementación revisada reúne los componentes requeridos para estudiar transferencias distribuidas: propiedad de datos por servicio, Saga persistida, idempotencia y publicación con outbox. Separar el circuito de créditos permite observar fallas controladas sin bloquear innecesariamente la verificación y la compensación.
 
-La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. A escala, 13.500 transferencias concurrentes en AWS conservaron el total de dinero, sin saldos negativos ni movimientos duplicados, incluidas 2000 transferencias simultáneas sobre una misma cuenta y cientos de solicitudes repetidas con la misma key. La comparación con un prototipo en Python mostró un rendimiento del mismo orden y un menor consumo de recursos en Python; la elección de Java se sostiene por el ecosistema integrado de resiliencia, el tipado para montos y un costo de infraestructura equivalente a esta escala. La restauración desde respaldos constituye la siguiente etapa para evaluar la operación de la solución.
+La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. A escala, 13.500 transferencias concurrentes en AWS conservaron el total de dinero, sin saldos negativos ni movimientos duplicados, incluidas 2000 transferencias simultáneas sobre una misma cuenta y cientos de solicitudes repetidas con la misma key. La comparación con un prototipo en Python mostró un rendimiento del mismo orden y un menor consumo de recursos en Python; la elección de Java se sostiene por el ecosistema integrado de resiliencia, el tipado para montos y un costo de infraestructura equivalente a esta escala. Además, los respaldos diarios de la base se restauraron y verificaron con miles de registros, sin diferencias en saldos ni movimientos.
 
 El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. Con unos 21 USD mensuales, la arquitectura actual es cuatro veces más económica que las alternativas con alta disponibilidad. Una evolución de alcance requeriría resolver esas limitaciones, migrar a varias zonas con balanceador y RDS, y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
