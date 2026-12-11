@@ -4,6 +4,7 @@
 # 2) Genera el archivo .env con permisos 600 (solo root puede leerlo).
 # 3) Calcula el dominio HTTPS <ip-publica>.sslip.io (IMDSv2) para el certificado TLS.
 # 4) Levanta los contenedores con el override de AWS (SQS real, logs en CloudWatch, HTTPS 443).
+# 5) Programa el respaldo diario de la base (03:00 UTC) hacia S3 con un timer de systemd.
 # Uso: arranque-ec2.sh <proyecto> <region> <grupo-logs> <nombre-cola>
 set -euo pipefail
 
@@ -42,3 +43,31 @@ echo "Secretos leidos desde SSM (/$PROYECTO/*) y guardados en $DIR/.env (600)"
 docker compose -f docker-compose.yml -f docker-compose.aws.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.aws.yml ps
 echo "API: https://$DOMINIO"
+
+# Respaldo diario de la base hacia S3 (issue #21); el bucket se lee del parametro SSM del proyecto
+BUCKET=$(aws ssm get-parameter --region "$REGION" --name "/$PROYECTO/bucket-evidencias" --query Parameter.Value --output text 2>/dev/null || true)
+if [ -n "$BUCKET" ]; then
+  cat > /etc/systemd/system/cloud-banking-respaldo.service <<EOF
+[Unit]
+Description=Cloud Banking Lab - respaldo de la base hacia S3
+[Service]
+Type=oneshot
+WorkingDirectory=$DIR
+Environment="COMPOSE=docker compose -f docker-compose.yml -f docker-compose.aws.yml"
+Environment=S3_BUCKET=$BUCKET
+Environment=AWS_REGION=$REGION
+ExecStart=/bin/bash $DIR/scripts/respaldo.sh
+EOF
+  cat > /etc/systemd/system/cloud-banking-respaldo.timer <<EOF
+[Unit]
+Description=Respaldo diario 03:00 UTC
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now cloud-banking-respaldo.timer
+  echo "Respaldo diario programado hacia S3 (retencion 14 dias)"
+fi

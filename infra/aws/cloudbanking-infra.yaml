@@ -149,7 +149,23 @@ Resources:
               SSEAlgorithm: AES256
       OwnershipControls:
         Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      # Respaldos de la base (scripts/respaldo.sh): retencion de 14 dias
+      LifecycleConfiguration:
+        Rules:
+          - Id: RetencionRespaldos14Dias
+            Status: Enabled
+            Prefix: respaldos/
+            ExpirationInDays: 14
       Tags: [{Key: Name, Value: !Sub "${NombreProyecto}-evidencias"}]
+
+  # Nombre del bucket para el respaldo diario de la EC2 (no es secreto)
+  ParametroBucket:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: !Sub "/${NombreProyecto}/bucket-evidencias"
+      Type: String
+      Value: !Ref BucketEvidencias
+      Description: Bucket privado de evidencias y respaldos
 
   PoliticaBucketSoloTls:
     Type: AWS::S3::BucketPolicy

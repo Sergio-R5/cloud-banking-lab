@@ -64,6 +64,11 @@ jobs:
         run: |
           python3 scripts/carga.py --cuentas 200 --transferencias 3000 --lecturas 3000 \
             --caliente 1000 --duplicados 300 --claves 100 --repeticiones 5 --hilos 32 --salida evidencias
+      - name: Respaldo y restauracion verificada (miles de registros)
+        run: |
+          DIR=$(bash scripts/respaldo.sh | tail -n 1)
+          cp "$DIR/manifiesto.txt" evidencias/respaldo-manifiesto.txt
+          bash scripts/restaurar.sh "$DIR" | tee evidencias/restauracion.log
       - name: Verificar logs de seguimiento
         if: always()
         run: |
