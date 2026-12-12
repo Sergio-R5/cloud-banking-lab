@@ -11,10 +11,10 @@ La [validación del laboratorio](VALIDACION.md) reúne procedimientos y resultad
 | AWS y seguridad | EC2/VPC/SG, IAM 7/7, SSM, S3, CloudWatch, CloudTrail y **HTTPS 443** (demo 55/55) | Validado; puerto 80 cerrado | Security |
 | Respaldo y restauración | `scripts/respaldo.sh` y `scripts/restaurar.sh`; restauración verificada en CI con miles de registros ([RESPALDOS.md](../RESPALDOS.md)) | Validado; respaldo diario a S3 con retención de 14 días | Security |
 | Capacidad | 13.500 transferencias en AWS (14/14) y 4800 en cada CI; benchmark Java vs Python | Validado: unas 65 transferencias/s en t3.small; pruebas de horas pendientes | Dev + Security + DB |
-| Informe y presentación | LaTeX/PDF y PowerPoint/PDF integrados | Revisar la versión final por área | PM + todos |
+| Informe y presentación | LaTeX/PDF y PowerPoint/PDF; decisiones Java/PostgreSQL y [presupuesto reproducible](../mejoras/costos/resultado.json) | Revisar la versión final por área | PM + todos |
 | Correo y coordinación | Mensaje, planificación y plantilla de acta preparados | Registrar envío, reuniones y acuerdos reales | PM |
 | Frontend | [Procedimiento](../DEMO_WEB.md) y [pruebas de navegador](validacion/frontend-local.json) | Validado en local contra API real; nueva publicación AWS pendiente | PM + Dev + Security |
-| Defensa | 29 diapositivas principales y 6 de anexo; [guion](presentacion/GUION_POR_ROL.md) con tiempo para demo | Dos ensayos, tres checkpoints reales y video de respaldo por registrar | Todos |
+| Defensa | 31 diapositivas principales y 6 de anexo; [guion](presentacion/GUION_POR_ROL.md) con tiempo para demo | Dos ensayos, tres checkpoints reales y video de respaldo por registrar | Todos |
 
 ## Participación de cada integrante
 

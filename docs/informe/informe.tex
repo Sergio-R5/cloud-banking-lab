@@ -46,7 +46,7 @@ Profesor: Ignacio Briones Santander\par
 11 de diciembre de 2026\par
 \end{titlepage}
 \hypersetup{pageanchor=true}
-\tableofcontents
+\begingroup\small\setlength{\parskip}{0pt}\tableofcontents\endgroup
 \newpage
 \section{Problema, objetivos y alcance}
 Cloud Banking Lab es un laboratorio académico de computación en la nube que simula transferencias entre cuentas con fondos ficticios. Su propósito es estudiar cómo varios servicios independientes pueden colaborar para realizar una operación y mantener la consistencia de los datos cuando se producen fallas. El usuario interactúa con una interfaz web que consume la API REST para crear cuentas, consultar saldos y solicitar transferencias; internamente, el sistema coordina el descuento del monto en la cuenta de origen y su abono en la cuenta de destino.
@@ -420,8 +420,45 @@ Las pruebas visibles crean cuentas independientes: cinco solicitudes concurrente
 
 En local, Caddy sirve \archivo{http://localhost:8090/demo/} y reenvía la API al gateway. En AWS, el Caddy existente sirve \archivo{/demo/} bajo el mismo origen HTTPS y conserva las rutas de API. El frontend usa HTML, CSS y JavaScript estáticos sin servidor Node ni dependencia CDN. El procedimiento de actualización por SSM recrea solo el proxy, conserva los volúmenes de PostgreSQL y certificados y evita reprovisionar EC2. La validación específica de la interfaz aprobó 31 comprobaciones en un navegador real contra PostgreSQL y ElasticMQ, sin respuestas simuladas. La regresión por el nuevo proxy aprobó 55 verificaciones de API; también finalizaron correctamente once pruebas unitarias y seis escenarios de integración, incluida recuperación después de reiniciar Cuentas. La implementación y verificación local no constituyen evidencia de que esta nueva interfaz ya se haya actualizado en AWS. El procedimiento y el registro específico de pruebas están en \archivo{docs/DEMO_WEB.md} y \archivo{docs/pm/validacion/frontend-local.json}.
 
-\section{Selección tecnológica: Java frente a Python}
-\subsection{Método de comparación}
+\clearpage
+\section{Justificación del stack: Java y PostgreSQL}
+\subsection{Por qué Java con Spring Boot}
+La elección de Java responde al tipo de sistema que se construye: microservicios transaccionales que deben controlar contratos, coordinar estados persistidos y recuperarse de fallas. El criterio principal es poder explicar y verificar cada cambio de dinero, con un comportamiento consistente entre las capas HTTP, de negocio y de persistencia. Spring Boot reúne la configuración de esos componentes y Spring aporta la infraestructura transaccional sobre JDBC.
+
+\begin{enumerate}
+\item \textbf{Contratos tipados y montos decimales.} Los DTO y servicios utilizan tipos explícitos y \texttt{BigDecimal}; el compilador comprueba compatibilidades antes de ejecutar. Bean Validation rechaza identificadores y montos inválidos en la entrada, y PostgreSQL conserva la escala decimal. Esta combinación reduce conversiones implícitas y concentra las reglas de dinero en puntos identificables del código.
+\item \textbf{Una frontera transaccional clara.} En \archivo{CuentaServicio}, \texttt{@Transactional} agrupa el bloqueo, la validación, el cambio de saldo y el movimiento en una transacción local. En \archivo{TransicionServicio}, estado, historial y outbox se confirman juntos. El código de la Saga puede concentrarse en coordinar servicios; la infraestructura de Spring gestiona conexión, confirmación y rollback dentro de cada servicio.
+\item \textbf{Resiliencia integrada y observable.} Resilience4j permite declarar políticas de circuito y reintento alrededor del cliente HTTP, con configuración centralizada. El circuito de créditos está separado del de consultas y reversos, de modo que una falla del abono no impida verificar o compensar. Actuator y los registros con identificador de correlación permiten observar y probar estas decisiones.
+\item \textbf{Ejecución adecuada a servicios persistentes.} La JVM se mantiene activa entre solicitudes y utiliza hilos dentro de un proceso. En el benchmark, Java sostuvo 745 débitos/s y 1418 lecturas/s con una vCPU, frente a 639 y 1136 del prototipo Python: aproximadamente 17\% y 25\% más, respectivamente, en esa configuración. Su memoria bajo carga fue de 207--208 MiB al comparar una y dos vCPU. La aplicación completa también se validó en EC2 con unas 65 transferencias/s durante la prueba, además de los casos de integridad y recuperación.
+\item \textbf{Operación en AWS sin credenciales embebidas.} El SDK de AWS para Java integra SQS mediante credenciales temporales del rol de la instancia. El artefacto en contenedor conserva sus dependencias y configuración al ejecutarse en Docker o EC2, y permite evaluar una evolución a ECS sin cambiar el lenguaje de la lógica de negocio. Es compatibilidad comprobada con el entorno elegido, no una ventaja exclusiva de Java sobre Python.
+\end{enumerate}
+
+FastAPI es una alternativa válida y dispone de validación y bibliotecas transaccionales. Su menor memoria y arranque más breve son ventajas medidas. Elegimos Java/Spring porque el conjunto de contratos tipados, transacciones declarativas y políticas de resiliencia encaja directamente con una Saga bancaria que vive como servicio persistente. El menor tiempo de arranque pesa menos en una aplicación que permanece encendida que en funciones efímeras. La decisión se fundamenta en capacidades implementadas y resultados de carga, integridad y recuperación.
+
+Fuentes: \href{https://docs.spring.io/spring-framework/docs/5.3.31/reference/html/data-access.html#transaction-declarative}{transacciones de Spring}, \href{https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/credentials-chain.html}{credenciales temporales del SDK Java}, \archivo{CuentaServicio.java}, \archivo{TransicionServicio.java} y \archivo{CuentasCliente.java}.
+
+\subsection{Por qué PostgreSQL 16}
+El laboratorio usa \textbf{PostgreSQL 16}, ejecutado en un contenedor dentro de EC2. La elección parte de un modelo relacional: cuentas, movimientos y estados de transferencia deben cumplir reglas comunes, consultarse para auditar una operación y modificarse de forma atómica dentro de cada servicio.
+
+\begin{itemize}
+\item \textbf{Integridad del dinero en la base.} \texttt{NUMERIC(15,2)} conserva montos decimales; \texttt{CHECK (saldo >= 0)} rechaza saldo negativo, las claves foráneas mantienen relaciones válidas y \texttt{UNIQUE (transferencia\_id, tipo)} evita repetir un movimiento. Estas reglas siguen actuando aunque un cliente omita una validación de la interfaz.
+\item \textbf{Concurrencia e idempotencia.} \texttt{SELECT FOR UPDATE} coordina solicitudes que compiten por una cuenta. Los advisory locks coordinan operaciones de la misma transferencia; las restricciones únicas y \texttt{ON CONFLICT} absorben reenvíos. Son mecanismos concretos del diseño que se verificaron con solicitudes concurrentes.
+\item \textbf{Outbox y auditoría.} Las transacciones locales permiten guardar estado, historial y evento juntos. \texttt{FOR UPDATE SKIP LOCKED} distribuye trabajo pendiente sin que dos publicadores seleccionen simultáneamente las mismas filas. SQL permite contrastar saldos, relaciones y movimientos al restaurar un respaldo.
+\item \textbf{Costo y evolución en AWS.} PostgreSQL no añade licencia comercial por núcleo al contenedor actual. JDBC y Flyway conectan la aplicación y versionan su esquema. Amazon RDS admite PostgreSQL 16: se puede evaluar administración de respaldos, recuperación a un punto en el tiempo y Multi-AZ manteniendo el motor y el modelo SQL, tras validar permisos, migraciones y parámetros. La compatibilidad de RDS también existe para otros motores; aquí favorece conservar una solución de integridad ya comprobada.
+\end{itemize}
+
+\begin{longtable}{@{}p{3.3cm}p{5.6cm}p{5.6cm}@{}}\toprule
+Alternativa & Adecuación al problema & Razón de la decisión \\ \midrule\endhead
+PostgreSQL 16 & Transacciones, tipos decimales, restricciones, bloqueos y consultas relacionales & Elegida: implementa directamente los controles de cuentas, Saga y outbox; permite evolucionar a RDS. \\
+MySQL con InnoDB & También ofrece transacciones, decimales y bloqueos; está disponible en RDS & Alternativa viable. Exigiría adaptar y volver a probar las consultas de conflicto y coordinación específicas de PostgreSQL; no aporta una mejora demostrada para este diseño. \\
+DynamoDB & Servicio administrado con escrituras condicionales y transacciones ACID & Requeriría otro modelo de claves y accesos, y reconstruir controles hoy expresados con relaciones y SQL. Es evaluable para un rediseño serverless, no un reemplazo directo de JDBC/PostgreSQL. \\
+\bottomrule\end{longtable}
+
+Las transacciones de PostgreSQL son locales: no vuelven atómica una transferencia que cruza microservicios. Por eso se combina integridad relacional con Saga, idempotencia y compensación. La instancia única reduce el costo académico, pero comparte el punto de falla de EC2; el costo de RDS Multi-AZ se evalúa por separado.
+
+Fuentes: PostgreSQL 16, \href{https://www.postgresql.org/docs/16/datatype-numeric.html}{tipos numéricos}, \href{https://www.postgresql.org/docs/16/sql-select.html}{bloqueos en SELECT} y \href{https://www.postgresql.org/docs/16/ddl-constraints.html}{restricciones}; \href{https://www.postgresql.org/about/licence/}{licencia PostgreSQL}; \href{https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html}{transacciones DynamoDB}; migraciones de ambos servicios en \archivo{src/main/resources/db/migration}.
+
+\subsection{Método de comparación con Python}
 Para respaldar la elección del lenguaje con mediciones se implementó en Python 3.12 y FastAPI un prototipo equivalente de las operaciones críticas del servicio de cuentas (\archivo{benchmark/python-cuentas}). El prototipo replica la misma lógica de integridad: advisory lock por transferencia, \texttt{SELECT ... FOR UPDATE}, idempotencia por transferencia y tipo, y restricción de saldo no negativo. Ambas implementaciones se ejecutaron con los mismos límites de CPU y memoria (768 MB), contra la misma instancia de PostgreSQL 16, con el mismo número total de conexiones a la base de datos y la misma carga: 32 clientes y 10.000 operaciones en los escenarios principales, 45.000 operaciones por configuración. Java ejecuta una JVM con hilos; Python ejecuta dos procesos uvicorn por vCPU, para repartir trabajo entre procesos. En CPython 3.12 convencional, el GIL limita el paralelismo de bytecode en hilos para trabajo intensivo de CPU; esto no impide concurrencia de entrada/salida. La prueba es reproducible con \texttt{bash} \archivo{benchmark/run.sh} y se ejecuta en GitHub Actions.
 
 \subsection{Resultados}
@@ -440,50 +477,82 @@ Imagen & MB & 140 & \textbf{64} & 140 & \textbf{64} \\
 Corrección & verificaciones & 4/4 & 4/4 & 4/4 & 4/4 \\
 \bottomrule\end{longtable}
 
-El rendimiento es del mismo orden de magnitud. Con una vCPU, Java obtuvo mayor rendimiento y mejor mediana; con dos vCPU, Python escaló mejor en escrituras y presentó colas de latencia (p99) menores. Las escrituras incluyen esperas por bloqueos y confirmaciones en PostgreSQL; estas mediciones no aíslan causalmente todo el costo del lenguaje y la base de datos. Python aventaja claramente a Java en recursos: arranca entre 4 y 6 veces más rápido, usa la mitad de memoria con una vCPU y su imagen pesa menos de la mitad. Java mantiene la memoria estable al agregar CPU, mientras que la memoria de Python crece con cada proceso adicional.
+El rendimiento es del mismo orden de magnitud. Con una vCPU, Java obtuvo mayor rendimiento y mejor mediana; con dos vCPU, Python escaló mejor en escrituras y presentó colas de latencia (p99) menores. Las escrituras incluyen esperas por bloqueos y confirmaciones en PostgreSQL; estas mediciones no aíslan causalmente todo el costo del lenguaje y la base de datos. En estas configuraciones, Python registró menor memoria y arranque más breve. Java sostuvo 207--208 MiB con una y dos vCPU en una JVM; Python utilizó dos y cuatro procesos y su consumo creció de 106 a 182 MiB. Son diferencias observadas que orientan el dimensionamiento de cada implementación.
 
-\subsection{Justificación de la elección}
+
+\subsection{Lectura de los resultados para la decisión}
+La tabla conserva todas las mediciones, incluidas las favorables a Python. Java mostró ventajas de rendimiento con una vCPU y una memoria similar entre sus dos configuraciones; Python obtuvo más débitos/s con dos vCPU y utilizó menos memoria. El benchmark cubre operaciones de cuentas, no dos plataformas completas con Saga, SQS y gateway. Los tiempos de arranque corresponden a Docker, no a Lambda. La conclusión es elegir Java/Spring por su adecuación transaccional y operativa, con rendimiento suficiente demostrado para el laboratorio, sin convertir una medición acotada en una superioridad universal.
+
+\clearpage
+\section{Evaluación económica y decisión de despliegue}
+\subsection{Alcance y supuestos}
+La evaluación compara cinco configuraciones de infraestructura para la misma aplicación de referencia. Utiliza precios bajo demanda de us-east-1, Linux/x86, 730 horas por mes y valores en USD al 11 de diciembre de 2026. No descuenta créditos académicos ni Free Tier, y excluye impuestos, horas de trabajo del equipo, soporte pago y dominio propio. PostgreSQL no incorpora una licencia comercial por núcleo. Las cifras son presupuestos de escenarios, no facturación observada ni garantía de igual rendimiento.
+
+La demanda de referencia es de \textbf{100.000 transferencias completadas y 300.000 solicitudes HTTP al mes}. En la alternativa Lambda se presupuestan un millón de ejecuciones facturables de 0,5 s a 1 GiB, incluyendo llamadas internas y trabajo asíncrono. Ese número y duración son supuestos de diseño, no mediciones de la aplicación desplegada en Lambda. La tasa breve de 65 transferencias/s de EC2 no se extrapola a un mes.
+
+Se añade una \textbf{provisión de operación de 10 USD mensuales} para mensajería, logs, S3, solicitudes y tráfico. El perfil contempla hasta un millón de solicitudes SQS, 5 GB de ingesta de logs, 10 GB almacenados en S3 y 10 GB de cada categoría de salida, tráfico entre zonas y procesamiento NAT cuando aplique; también contempla frontend estático en S3/CloudFront para la alternativa sin EC2. Es una asignación presupuestaria conservadora que debe sustituirse por consumos detallados al operar; no es una tarifa fija de AWS ni un techo. Se muestra además un margen de contingencia del 20\%.
+
+\subsection{Tarifas y cálculo de componentes}
+\begin{longtable}{@{}p{7.0cm}p{3.0cm}p{4.5cm}@{}}\toprule
+Recurso & Tarifa de referencia & Aplicación \\ \midrule\endhead
+EC2 t3.small / t3.medium & 0,0209 / 0,0418 por h & 15,26 / 30,51 por 730 h \\
+EBS gp3 & 0,08 por GB-mes & 20 GB: 1,60 \\
+IPv4 pública & 0,005 por h & 3,65 por dirección/mes \\
+ALB & 0,0225 por h & 16,43 antes de LCU e IPv4 \\
+LCU de ALB & 0,008 por LCU-h & Una LCU media supuesta: 5,84 \\
+RDS PostgreSQL db.t4g.small Multi-AZ & 0,065 por h & 47,45; incluye primario y reserva \\
+RDS gp3 Multi-AZ & 0,23 por GiB-mes & 20 GiB lógicos: 4,60 \\
+Fargate Linux/x86 & 0,04048 por vCPU-h; 0,004445 por GB-h & Tarea de 0,5 vCPU y 1 GiB: 18,02/mes \\
+RDS Proxy & 0,015 por vCPU-h & Dos vCPU asociadas: 21,90 \\
+NAT Gateway zonal & 0,045 por h & Dos NAT: 65,70, más IPv4 y procesamiento \\
+Lambda x86 & 0,0000166667 por GB-s; 0,20 por millón de ejecuciones & Un millón de 0,5 s/1 GiB: 8,53 \\
+API Gateway HTTP API & 1,00 por millón de solicitudes & 300.000 solicitudes: 0,30 \\
+\bottomrule\end{longtable}
+
+Se usa \(C_{mes}=\sum(q_i\,p_i)+P_{operacion}\), donde cada cantidad conserva su unidad (horas, GB-mes o GB-s), y \(P_{operacion}=10\) USD. Las tarifas Multi-AZ de RDS ya consideran redundancia: no se vuelven a multiplicar por dos. La LCU es una hipótesis de consumo medio, no un mínimo de facturación obligatorio.
+
+\subsection{Configuraciones comparadas}
 \begin{enumerate}
-\item \textbf{Continuidad del equipo:} el proyecto ya utilizaba Java 11 y Spring Boot. Mantener ese stack permite concentrar el trabajo en integridad y resiliencia, aprovechando el conocimiento del laboratorio anterior.
-\item \textbf{Ecosistema integrado para esta arquitectura:} Resilience4j (Circuit Breaker, Retry y timeouts con métricas en Actuator), Spring Cloud Gateway, transacciones declarativas, Flyway y Bean Validation funcionan como un conjunto probado. En Python existen equivalentes, pero son piezas independientes que habría que integrar y validar.
-\item \textbf{Representación de montos:} usamos \texttt{BigDecimal}, precisión definida en PostgreSQL y validaciones de escala. Python ofrece \texttt{Decimal}; la corrección depende en ambos casos del redondeo, las restricciones y las pruebas. El tipado estático detecta algunas incompatibilidades al compilar, pero no garantiza corrección financiera.
-\item \textbf{Recursos en la configuración probada:} ambos prototipos caben en el límite de 768 MB del benchmark. No se compararon dos sistemas completos con Saga, SQS y gateway en ambos lenguajes; por ello no se concluye igualdad de costo total ni se dimensiona una tarea Fargate desde este único servicio.
+\item \textbf{A, actual:} una EC2 t3.small con los tres servicios y PostgreSQL, EBS de 20 GB y una IPv4. Caddy sirve API e interfaz. Base directa: 20,51 USD.
+\item \textbf{B, más memoria:} una t3.medium con el mismo disco y red. Base directa: 35,76 USD. Duplica RAM, conserva dos vCPU y línea base de CPU de 20\%; no elimina el punto único de falla.
+\item \textbf{C, dos EC2 y RDS Multi-AZ:} dos t3.small y dos discos de 20 GB, una IPv4 por instancia, ALB en dos zonas con dos IPv4 y una LCU media, RDS PostgreSQL db.t4g.small Multi-AZ con 20 GiB gp3. Las aplicaciones se ubican en subredes públicas, con entrada restringida al SG del ALB; salen por Internet Gateway, sin NAT. RDS permanece privado. Desglose: aplicaciones/discos/IPv4 41,01; ALB/LCU/IPv4 29,57; RDS/disco 52,05 USD.
+\item \textbf{D, ECS Fargate y RDS Multi-AZ:} dos tareas por cada uno de los tres servicios, distribuidas en dos zonas. Cada tarea tiene 0,5 vCPU y 1 GiB, recursos propuestos que requieren prueba de carga propia. Seis IPv4 permiten salida sin NAT; el SG solo admite la entrada correspondiente desde ALB o desde otros servicios. Añade el mismo ALB y RDS de C. Desglose: tareas 108,12; IPv4 de tareas 21,90; ALB 29,57; RDS 52,05 USD. Las imágenes se pueden obtener del registro público; no se presupone un ECR privado adicional.
+\item \textbf{E, Lambda y HTTP API:} ejecución y API según la demanda supuesta, RDS Multi-AZ de C y Proxy asociado a dos vCPU. Las funciones acceden a la base en subredes privadas; se incluyen dos NAT zonales y dos IPv4 para la salida a SQS y otros servicios. Desglose: ejecución/API 8,83; RDS 52,05; Proxy 21,90; NAT/IPv4 73,00 USD. El frontend estático se contempla en la provisión de operación. No incluye Provisioned Concurrency ni SnapStart; requiere adaptar y validar la aplicación.
 \end{enumerate}
-Python resulta una alternativa a evaluar cuando el arranque y la memoria tienen mayor peso. Los 1,2--1,5 s y 4,6--7,4 s corresponden a contenedores de esta prueba, no a arranques en frío de Lambda. Elegir serverless requeriría medir allí ambos lenguajes con memoria, concurrencia y dependencias equivalentes. Los resultados son observaciones de las configuraciones ensayadas, sin repeticiones estadísticas suficientes para afirmar equivalencia universal.
 
-\section{Análisis de costos y alternativas de despliegue}
-\subsection{Supuestos y costo base}
-La estimación corresponde a Linux bajo demanda en us-east-1, 730 horas mensuales, un disco gp3 de 20 GB y una IPv4 pública. No considera impuestos, créditos promocionales ni descuentos. Es una proyección de configuración, no un gasto facturado ni una garantía de capacidad mensual.
+\subsection{Presupuesto mensual y costo unitario de escenario}
+\begin{table}[H]\centering\begin{tabular}{@{}p{3.9cm}rrrr@{}}\toprule
+Configuración & Directo & Provisión & Presupuesto & Con 20\% \\ \midrule
+A. EC2 t3.small & 20,51 & 10,00 & \textbf{30,51} & 36,61 \\
+B. EC2 t3.medium & 35,76 & 10,00 & 45,76 & 54,92 \\
+C. Dos EC2 + ALB + RDS & 122,63 & 10,00 & 132,63 & 159,15 \\
+D. Seis tareas Fargate & 211,64 & 10,00 & 221,64 & 265,96 \\
+E. Lambda + HTTP API + RDS & 155,78 & 10,00 & 165,78 & 198,94 \\
+\bottomrule\end{tabular}\end{table}
 
-\begin{longtable}{@{}p{6.1cm}p{3.0cm}p{5.4cm}@{}}\toprule
-Componente & USD/mes & Supuesto \\ \midrule\endhead
-EC2 t3.small & 15,2--15,3 & Dos vCPU, 2 GiB; 730 h \\
-EBS gp3 & 1,60 & 20 GB a 0,08 USD/GB-mes \\
-IPv4 pública & 3,65 & Una dirección a 0,005 USD/h \\
-\textbf{Base aproximada} & \textbf{20,5} & Antes de cargos variables \\
-SQS, CloudWatch y S3 & Variable & Solicitudes, logs, almacenamiento y recuperación \\
-Tráfico y CPU excedente & Variable & Salida de datos y créditos T3 Unlimited \\
-\bottomrule\end{longtable}
+Para 100.000 transferencias completadas supuestas, el presupuesto por mil sería 0,31 USD en A, 0,46 en B, 1,33 en C, 2,22 en D y 1,66 en E. Es el cociente del presupuesto completo y la demanda supuesta del mismo período, no una eficiencia medida ni un precio comercial. Los totales se calculan sin redondear componentes intermedios; las sumas visibles pueden diferir un centavo.
 
-Una referencia cercana a 21 USD describe solamente bajo tráfico y debe acompañarse de esos supuestos. El costo por transacción exige conocer el gasto total y las operaciones completadas del mismo período. La prueba breve de unas 65 transferencias/s no permite extrapolar 170 millones mensuales con costo fijo: no mide funcionamiento sostenido, crecimiento del almacenamiento, llamadas SQS ni consumo prolongado de CPU.
+A y B tienen una sola zona. C, D y E presupuestan redundancia y administración de datos: su mayor precio compra un alcance distinto. La migración a C agregaría unos 102,12 USD/mes frente a A, antes de contingencia. Tener componentes redundantes no prueba que la aplicación ya cumpla un RTO o resista un failover: requiere implementación y pruebas.
 
-La línea base de t3.small es 20\% por vCPU. A modo de sensibilidad, dos vCPU al 100\% continuo equivalen a 1,6 vCPU-h de excedente por hora. A 0,05 USD/vCPU-h, bajo Unlimited y agotado el saldo aplicable, serían unos 58,4 USD adicionales en 730 horas. Este cálculo ilustra el riesgo del modelo de créditos; no representa una factura ni una carga observada durante un mes. SQS factura operaciones de envío, recepción y eliminación, por lo que una transferencia de negocio puede consumir varias solicitudes.
+\subsection{Sensibilidad, control y decisión}
+\begin{itemize}
+\item \textbf{CPU de T3:} dos vCPU al 100\% continuo durante 730 horas, frente a línea base del 20\%, ilustran 58,40 USD de excedente a 0,05 USD/vCPU-h, bajo Unlimited y agotados los créditos aplicables. A pasaría de 30,51 a unos 88,91 USD antes de otros aumentos. No es una carga observada ni un máximo de factura.
+\item \textbf{Duración en Lambda:} aumentar el supuesto de 0,5 a 2 s por ejecución eleva E de 165,78 a 190,78 USD, sin cambiar el número de ejecuciones. El costo de serverless depende de duración, memoria y llamadas internas, además de los recursos que permanecen encendidos.
+\item \textbf{Horario del laboratorio:} ocho sesiones de cuatro horas, manteniendo 20 GB de EBS todo el mes y pagando la IPv4 solo durante esas 32 horas, dan una base aproximada de 2,43 USD. Con 2 USD de provisión operativa específica y 20\% de margen, el plan sería 5,31 USD. Este perfil académico es distinto del servicio 24/7 y debe contrastarse con Billing. La IP pública automática cambia al detener/iniciar; hay que actualizar dominio, certificados y URL antes de la demo. Una Elastic IP retenida tendría otro costo.
+\item \textbf{Cargos que deben vigilarse:} crecimiento de disco y backups, consumo de logs, salida y tráfico entre zonas, nuevas réplicas y créditos de CPU en EC2/RDS. La provisión y el 20\% no garantizan un límite; Budget de 10 USD avisa y no apaga recursos.
+\end{itemize}
 
-\subsection{Comparación con otras arquitecturas}
-Las alternativas requieren dimensionamiento propio. No se atribuye alta disponibilidad completa a un presupuesto que omita réplicas, conectividad o redundancia de base de datos.
+\textbf{Decisión:} conservar A para la demostración académica, donde importan la integridad y la reproducibilidad con bajo gasto. B se justifica si la memoria observada se agota, sin atribuirle mayor CPU sostenida. C es la primera alternativa a evaluar si se exige continuidad ante pérdida de una instancia/zona. D delega administración de servidores pero paga seis réplicas; E reduce cómputo por inactividad, aunque conserva una base relacional, Proxy y red con cargos permanentes. No se recomienda una migración únicamente por una tarifa aislada de invocación. Las horas de administración, la seguridad y las pruebas de failover también deben evaluarse antes de decidir una evolución productiva.
 
-\begin{longtable}{@{}p{3.5cm}p{5.5cm}p{5.5cm}@{}}\toprule
-Opción & Costos que deben incluirse & Disponibilidad y decisión \\ \midrule\endhead
-EC2 t3.small actual & Base 20,5 USD más variables & Una instancia y zona; adecuada al laboratorio por simplicidad y despliegue ya validado. \\
-EC2 t3.medium & Base aproximada 35,8 USD más variables & Duplica RAM, mantiene dos vCPU y línea base del 20\%. No elimina el punto único de falla ni garantiza mayor CPU sostenida. \\
-Dos EC2, ALB y RDS & Dos instancias, discos, ALB por hora y LCU, IPv4, RDS Multi-AZ y almacenamiento & Requiere aplicaciones en zonas distintas, health checks y base Multi-AZ. RDS Single-AZ seguiría siendo un punto de falla. \\
-ECS Fargate, ALB y RDS & vCPU-h y GB-h de todas las réplicas, balanceador, RDS Multi-AZ, red, NAT o endpoints e IPv4 según diseño & Una tarea por servicio no constituye tolerancia a fallas completa. Deben definirse réplicas y zonas antes de cotizar. \\
-Lambda y HTTP API & Invocaciones, GB-s, API, logs y tráfico; RDS y Proxy si se mantienen & Escalado de ejecución administrado. La base y sus conexiones conservan costos y límites propios. No se midió el arranque en frío. \\
-\bottomrule\end{longtable}
+\subsection{Fuentes y reproducción}
+Los parámetros, supuestos y tarifas se conservan en \archivo{docs/mejoras/costos/parametros.json}; el subconjunto de productos del catálogo público AWS registra SKU y fecha de publicación en \archivo{tarifas-catalogo.json}, y el resultado calculado en \archivo{resultado.json}. Reproducir desde la raíz:
+\begin{lstlisting}
+python scripts/estimar-costos.py
+python scripts/estimar-costos.py --lambda-segundos 2
+python scripts/estimar-costos.py --reserva 20 --json
+\end{lstlisting}
 
-Como referencia de estructura de precio, ALB cobra aproximadamente 0,0225 USD/h (16,43 USD en 730 h), más LCU e IPv4. Las cifras preliminares de 74--85 USD para las alternativas anteriores omitían parte de los requisitos de alta disponibilidad; no se conservan como cotizaciones comparables. Tampoco se atribuye a Lambda un cargo fijo de 36 USD en reposo: esa cifra mezclaba base relacional y proxy con ejecución por uso.
-
-La decisión actual prioriza demostrar integridad y recuperación con pocos recursos. Para una evolución productiva habría que cotizar en AWS Pricing Calculator una carga explícita y una arquitectura Multi-AZ completa. La interfaz estática reutiliza Caddy y EC2: no añade una nueva instancia o balanceador, aunque sí utiliza CPU, disco y tráfico. Fuentes: \href{https://aws.amazon.com/ec2/instance-types/t3/}{EC2 T3}, \href{https://aws.amazon.com/vpc/pricing/}{IPv4}, \href{https://aws.amazon.com/ebs/pricing/}{EBS}, \href{https://aws.amazon.com/sqs/pricing/}{SQS}, \href{https://aws.amazon.com/elasticloadbalancing/pricing/}{ALB} y \href{https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html}{RDS Multi-AZ}.
+Fuentes oficiales: \href{https://aws.amazon.com/ec2/instance-types/t3/}{EC2 T3}, \href{https://aws.amazon.com/ebs/pricing/}{EBS}, \href{https://aws.amazon.com/vpc/pricing/}{IPv4 y NAT}, \href{https://aws.amazon.com/elasticloadbalancing/pricing/}{ALB}, \href{https://aws.amazon.com/rds/postgresql/pricing/}{RDS PostgreSQL}, \href{https://aws.amazon.com/rds/proxy/pricing/}{RDS Proxy}, \href{https://aws.amazon.com/fargate/pricing/}{Fargate}, \href{https://aws.amazon.com/lambda/pricing/}{Lambda} y \href{https://aws.amazon.com/api-gateway/pricing/}{HTTP API}. El catálogo regional de RDS consultado se publicó el 11-dic-2026 y el de ECS/Fargate el 10-dic-2026. No se desplegaron las alternativas C--E para obtener estas cifras.
 
 \section{Gestión, dificultades y mitigaciones}
 El proyecto se organiza en cuatro áreas complementarias: gestión, desarrollo backend, infraestructura y seguridad, y bases de datos. Esta distribución permite abordar la aplicación, el entorno de ejecución y la integridad de los datos como partes de una misma solución. La integración se apoya en el control de versiones, la documentación técnica y los procedimientos de prueba reproducibles.
@@ -497,16 +566,16 @@ La documentación conjunta relaciona la arquitectura con las decisiones de imple
 \section{Conclusiones}
 La implementación revisada reúne los componentes requeridos para estudiar transferencias distribuidas: propiedad de datos por servicio, Saga persistida, idempotencia y publicación con outbox. Separar el circuito de créditos permite observar fallas controladas sin bloquear innecesariamente la verificación y la compensación.
 
-La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. A escala, 13.500 transferencias concurrentes en AWS conservaron el total de dinero, sin saldos negativos ni movimientos duplicados, incluidas 2000 solicitudes sobre una misma cuenta con 48 clientes concurrentes y cientos de solicitudes repetidas con la misma key. La comparación con un prototipo en Python mostró un rendimiento del mismo orden y un menor consumo de recursos en Python; la elección de Java se sostiene por el ecosistema integrado de resiliencia, la continuidad del equipo y las reglas de integridad ya verificadas. La comparación no representa dos plataformas completas ni una cotización por lenguaje. Además, los respaldos diarios de la base se restauraron y verificaron con miles de registros, sin diferencias en saldos ni movimientos.
+La evaluación local finalizó con 48 verificaciones funcionales, seis escenarios adicionales de integración y once pruebas unitarias aprobadas. Los resultados muestran conservación del saldo total en las rondas concurrentes, ausencia de duplicación de movimientos, aislamiento entre esquemas y recuperación de una transferencia tras restablecer el servicio de cuentas. En AWS, la misma demostración obtuvo 48 verificaciones correctas con Amazon SQS real, y la prueba de permisos confirmó el mínimo privilegio del rol de la instancia. A escala, 13.500 transferencias concurrentes en AWS conservaron el total de dinero, sin saldos negativos ni movimientos duplicados, incluidas 2000 solicitudes sobre una misma cuenta con 48 clientes concurrentes y cientos de solicitudes repetidas con la misma key. La comparación con un prototipo en Python mostró un rendimiento del mismo orden y un menor consumo de recursos en Python; la elección de Java se sostiene por contratos tipados, fronteras transaccionales declarativas y resiliencia integrada para servicios persistentes. PostgreSQL aporta restricciones y bloqueos comprobados para las reglas de dinero, además de una evolución compatible a RDS. La comparación no representa dos plataformas completas ni una cotización por lenguaje. Además, los respaldos diarios de la base se restauraron y verificaron con miles de registros, sin diferencias en saldos ni movimientos.
 
-El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. La arquitectura tiene una base estimada de unos 20,5 USD mensuales más consumo variable. Una evolución de alcance requeriría resolver esas limitaciones, cotizar y validar varias zonas con balanceador y RDS Multi-AZ, y fortalecer reconciliación y operación antes de atribuir garantías productivas.
+El diseño es adecuado al propósito académico con límites explícitos: una sola instancia, funciones de laboratorio sin autenticación de clientes y riesgo residual de débito tardío. La arquitectura tiene una base directa de 20,51 USD y un presupuesto referencial 24/7 de 30,51 USD al añadir la provisión de operación; con margen del 20\% alcanza 36,61 USD. La comparación económica cuantifica las cinco alternativas con sus componentes y supuestos. Una evolución de alcance requeriría resolver esas limitaciones, cotizar y validar varias zonas con balanceador y RDS Multi-AZ, y fortalecer reconciliación y operación antes de atribuir garantías productivas.
 
 \section{Referencias}
 \begin{enumerate}
 \item Ignacio Briones Santander, \emph{Pauta Proyecto Final Cloud Banking Lab UTEM}, pp. 1--2. Objetivos, requisitos, rúbrica y fechas proporcionados por el equipo.
 \item \fuente{README.md}{Repositorio Cloud Banking Lab: README}. Integrantes, contratos y reproducción.
 \item \fuente{docs/ARQUITECTURA.md}{Arquitectura}, \fuente{docs/SAGA.md}{Saga}, \fuente{docs/RESILIENCIA.md}{Resiliencia} y \fuente{docs/SEGURIDAD.md}{Seguridad}. Documentación técnica del equipo.
-\item \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/28efb0a016cf056c3518ecb1cfa4974092d9c1ab/docs/pm/VALIDACION_LOCAL.md}{Validación funcional integrada} y \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/28efb0a016cf056c3518ecb1cfa4974092d9c1ab/docs/pm/PRUEBAS_ADICIONALES.md}{pruebas adicionales de integración}. Procedimientos, registros y resultados experimentales.
+\item \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/main/docs/pm/VALIDACION.md}{Validación funcional integrada} y \href{https://github.com/Sergio-R5/cloud-banking-lab/blob/main/docs/pm/validacion/pruebas-adicionales-20261203.json}{pruebas adicionales de integración}. Procedimientos, registros y resultados experimentales.
 \item \href{https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/evidencias-aws}{Evidencias de validación en AWS}. Demostración contra la EC2, prueba de permisos IAM, infraestructura desplegada y eventos de CloudTrail, con identificadores enmascarados.
 \item \href{https://github.com/Sergio-R5/cloud-banking-lab/tree/main/docs/mejoras}{Informe de mejoras, pruebas de carga y benchmark}. Mediciones en CI y AWS, comparación Java/Python y análisis de costos.
 \item \href{https://aws.amazon.com/ec2/pricing/on-demand/}{AWS: precios bajo demanda de EC2}, \href{https://aws.amazon.com/fargate/pricing/}{Fargate}, \href{https://aws.amazon.com/rds/postgresql/pricing/}{RDS}, \href{https://aws.amazon.com/elasticloadbalancing/pricing/}{Elastic Load Balancing} y \href{https://aws.amazon.com/api-gateway/pricing/}{API Gateway}. Región us-east-1.

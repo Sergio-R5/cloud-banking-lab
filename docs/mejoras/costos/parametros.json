@@ -1,0 +1,60 @@
+{
+  "region": "us-east-1",
+  "currency": "USD",
+  "price_date": "2026-12-11",
+  "hours_month": 730,
+  "completed_transfers_month": 100000,
+  "api_requests_month": 300000,
+  "lambda_invocations_month": 1000000,
+  "lambda_memory_gb": 1,
+  "lambda_billed_seconds": 0.5,
+  "operations_allowance_usd": 10,
+  "operations_profile_caps": {
+    "sqs_api_requests": 1000000,
+    "logs_ingested_gb": 5,
+    "s3_storage_gb": 10,
+    "internet_egress_gb": 10,
+    "nat_processed_gb": 10,
+    "cross_az_gb": 10
+  },
+  "contingency_fraction": 0.2,
+  "prices": {
+    "ec2_t3_small_hour": 0.0209,
+    "ec2_t3_medium_hour": 0.0418,
+    "ebs_gp3_gb_month": 0.08,
+    "ipv4_hour": 0.005,
+    "alb_hour": 0.0225,
+    "alb_lcu_hour": 0.008,
+    "rds_postgresql_t4g_small_multiaz_hour": 0.065,
+    "rds_gp3_multiaz_gb_month": 0.23,
+    "rds_proxy_vcpu_hour": 0.015,
+    "fargate_linux_x86_vcpu_hour": 0.04048,
+    "fargate_linux_x86_gb_hour": 0.004445,
+    "nat_gateway_hour": 0.045,
+    "lambda_x86_gb_second": 0.0000166667,
+    "lambda_request_million": 0.2,
+    "http_api_request_million": 1
+  },
+  "sources": [
+    {"service":"EC2 T3", "url":"https://aws.amazon.com/ec2/instance-types/t3/"},
+    {"service":"EBS gp3", "url":"https://aws.amazon.com/ebs/pricing/"},
+    {"service":"IPv4 y NAT", "url":"https://aws.amazon.com/vpc/pricing/"},
+    {"service":"ALB", "url":"https://aws.amazon.com/elasticloadbalancing/pricing/"},
+    {"service":"RDS PostgreSQL y Proxy", "url":"https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/us-east-1/index.json", "publication_date":"2026-12-11T21:59:08Z"},
+    {"service":"Fargate", "url":"https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json", "publication_date":"2026-12-10T17:55:00Z"},
+    {"service":"Lambda", "url":"https://aws.amazon.com/lambda/pricing/"},
+    {"service":"HTTP API", "url":"https://aws.amazon.com/api-gateway/pricing/"}
+  ],
+  "notes": [
+    "Proyección de infraestructura, sin impuestos, créditos ni Free Tier; no representa gasto facturado ni capacidad garantizada.",
+    "A/B son Single-AZ. C/D/E son diseños alternativos con redundancia presupuestada, todavía sin implementar ni validar failover.",
+    "C: dos EC2 públicas, cada una con 20 GB EBS, entrada solo desde ALB por Security Group; RDS privado Multi-AZ. Salida por IPv4/Internet Gateway, sin NAT.",
+    "D: seis tareas públicas (dos por cada servicio), 0.5 vCPU y 1 GiB por tarea, una IPv4 por tarea, ALB en dos zonas; RDS privado Multi-AZ. No se añade NAT al diseño público elegido.",
+    "C/D: ALB con dos IPv4 y una LCU media como supuesto de planificación. No es una LCU mínima obligatoria.",
+    "C/D/E: RDS PostgreSQL db.t4g.small Multi-AZ con 20 GiB gp3 lógicos; las tarifas Multi-AZ ya incluyen la redundancia, no se multiplican otra vez por dos.",
+    "E: Lambda x86 a 1 GiB, un millón de ejecuciones facturables de 0.5 s, HTTP API 300000 solicitudes; RDS Proxy asociado a una instancia de dos vCPU; dos NAT zonales con una IPv4 cada uno. No incluye Provisioned Concurrency ni SnapStart.",
+    "Provisión común de 10 USD para SQS, logs, S3, solicitudes, salida/cross-AZ y procesamiento NAT; también contempla frontend estático en S3/CloudFront para E. Es una asignación presupuestaria explícita, no una tarifa AWS ni un consumo medido. Reemplazar por consumo detallado si el volumen crece.",
+    "El RDS/CPU burst, nuevas réplicas, crecimiento de disco y exceso sobre la provisión aumentan el costo. La contingencia de 20% no es garantía de techo.",
+    "No incluye mano de obra del equipo, soporte pago, dominio propio ni licencias comerciales adicionales. El laboratorio usa DNS sslip.io y PostgreSQL sin licencia por núcleo."
+  ]
+}

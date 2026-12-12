@@ -40,6 +40,8 @@ jobs:
           test "$(grep -E '^ +published: ' aws-config.yml | tr -d ' "' | sort -u)" = "published:443"
       - name: shellcheck de los scripts
         run: shellcheck -S error infra/aws/*.sh scripts/*.sh db/init/*.sh
+      - name: Verificar presupuesto publicado
+        run: python3 scripts/estimar-costos.py --verificar
 
   e2e:
     name: Demo end-to-end (docker compose)
