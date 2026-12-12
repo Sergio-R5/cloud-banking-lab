@@ -37,9 +37,9 @@ acreditarse dinero sin pasar por la Saga. Además, cada servicio tendría que re
 ### Por qué Spring Cloud Gateway y no otra opción
 | Alternativa | Ventajas | Desventajas | Costo mensual adicional (us-east-1) |
 |---|---|---|---|
-| **Spring Cloud Gateway** (elegido) | Mismo lenguaje/stack del equipo; filtros en Java (bloqueo de rutas, token, correlation id) versionados con el código; corre en la misma EC2 | Una JVM más (~150–200 MiB de RAM) | **USD 0** (usa la EC2 existente) |
-| Nginx | Muy liviano (~10 MiB) | Reglas en otro lenguaje de configuración; correlation id y token requieren módulos/Lua | USD 0 |
-| Amazon API Gateway (HTTP API) | Administrado, escala solo, throttling y autorizadores | No puede alcanzar servicios en la red interna de Docker sin VPC Link + balanceador | ~USD 1 por millón de solicitudes + VPC Link/NLB (~USD 16+) |
+| **Spring Cloud Gateway** (elegido) | Mismo lenguaje/stack del equipo; filtros en Java (bloqueo de rutas, token, correlation id) versionados con el código; corre en la misma EC2 | Una JVM más (~150–200 MiB de RAM) | Sin otro recurso AWS; consume CPU/RAM de la EC2 |
+| Nginx | Muy liviano (~10 MiB) | Reglas en otro lenguaje de configuración; cabeceras y reglas básicas son configurables; controles avanzados dependen del mecanismo | USD 0 |
+| Amazon API Gateway (HTTP API) | Administrado, escala solo, throttling y autorizadores | No puede alcanzar servicios en la red interna de Docker sin VPC Link + balanceador | Solicitudes + integración privada (ALB, NLB o Cloud Map), red y tráfico |
 | Application Load Balancer | TLS con ACM, health checks, alta disponibilidad | No aplica lógica (token, correlation id) | ~USD 16,4 + LCU + 2 IPv4 (~USD 7,3) |
 
 **Costo de rendimiento medido del gateway (EC2 real, 5.000 lecturas por camino):**
@@ -50,10 +50,7 @@ acreditarse dinero sin pasar por la Saga. Además, cada servicio tendría que re
 | Cliente → **gateway** → cuentas-service | 709 | 20,5 | 40,3 | 53,4 |
 | **Costo del gateway** | | **+9,8 ms** | +11,8 ms | +12,3 ms |
 
-Medido dentro de la EC2 (el generador compite por CPU con los servicios, por lo que es una cota superior). Frente a una
-transferencia completa (p50 de ~577 ms en AWS), el gateway representa menos del **2 %** del tiempo de respuesta.
-La decisión es técnica (seguridad y trazabilidad centralizadas, servicios internos ocultos) y económica (costo de
-infraestructura cero sobre la EC2 existente); el precio es unos milisegundos por solicitud y la memoria de una JVM.
+Medido dentro de EC2 con el generador compartiendo CPU. La diferencia de mediana fue 9,8 ms. No aísla una cota universal ni se divide por la latencia de una transferencia medida en condiciones distintas. Elegimos controles centralizados y rutas internas ocultas; la JVM consume CPU/RAM aunque no se contrate otro recurso AWS.
 
 ---
 
@@ -72,8 +69,8 @@ infraestructura cero sobre la EC2 existente); el precio es unos milisegundos por
 |---|---|---|
 | Demo en vivo, paso 13 (`scripts/demo.sh`) | 100 transferencias simultáneas de 100 desde una cuenta con 5.000 | **Exactamente 50 completadas y 50 rechazadas**; saldo final 0, destino 5.000 |
 | Prueba de carga en CI (`scripts/carga.py`) | **1.000** transferencias simultáneas desde una cuenta que alcanza para 500 | 500 completadas, 500 rechazadas por fondos; saldo 0; dinero conservado |
-| Benchmark (Java y Python) | **2.000** débitos simultáneos sobre una cuenta que alcanza para 1.000 | Exactamente 1.000 débitos y saldo 0 en ambas implementaciones |
-| Prueba de carga en AWS (§4) | **2.000** transferencias simultáneas desde una cuenta que alcanza para 1.000 | Exactamente 1.000 completadas y 1.000 rechazadas; saldo origen 0, destino 100.000 |
+| Benchmark (Java y Python) | **2.000** solicitudes de débito con concurrencia limitada sobre una cuenta que alcanza para 1.000 | Exactamente 1.000 débitos y saldo 0 en ambas implementaciones |
+| Prueba de carga en AWS (§4) | **2.000** solicitudes de transferencia con 48 clientes concurrentes desde una cuenta que alcanza para 1.000 | Exactamente 1.000 completadas y 1.000 rechazadas; saldo origen 0, destino 100.000 |
 
 ---
 
@@ -142,7 +139,7 @@ Dinero conservado: 304 cuentas, total inicial 3.200.000 = total final 3.200.000,
 | **Host** | ≈ 2 vCPU saturadas | 1.152 de 1.909 MiB usados, 558 disponibles, swap 23 MiB |
 
 **Lectura:** la t3.small soporta ~65 transferencias completas por segundo (≈ 234.000 por hora) con CPU como recurso
-limitante, no la memoria (quedan ~560 MiB libres). Para más rendimiento el siguiente paso es más CPU (t3.medium/c-family)
+limitante, no la memoria (quedan ~560 MiB libres). Para más rendimiento el siguiente paso es más capacidad sostenida de CPU (familia c, tras dimensionamiento; t3.medium solo duplica RAM)
 o separar PostgreSQL en RDS (§6). Fuente: [`carga-aws-20261209.json`](carga-aws-20261209.json).
 
 ---
@@ -187,54 +184,54 @@ escenario; 45.000 operaciones por configuración). Reproducible con `bash benchm
 
 Detalle completo: [`benchmark/resumen-1vcpu.md`](benchmark/resumen-1vcpu.md) y [`benchmark/resumen-2vcpu.md`](benchmark/resumen-2vcpu.md).
 
-### Interpretación honesta
-- **El rendimiento es del mismo orden de magnitud.** Con 1 vCPU Java tuvo más rendimiento y mejor mediana;
-  con 2 vCPU Python escaló mejor en escrituras y tuvo colas de latencia (p99) más bajas. En las escrituras el cuello
-  de botella es **PostgreSQL** (bloqueos de fila y commits), no el lenguaje.
-- **Python ganó claramente en recursos:** arranque 4–6 veces más rápido, la mitad de memoria con 1 vCPU e imagen de
-  menos de la mitad. Eso importa para **escalar rápido** (autoscaling) y para **serverless**.
-- **Java mantiene la memoria estable** al agregar CPU (una JVM con hilos), mientras Python necesita un proceso por
-  núcleo (el GIL impide paralelismo real con hilos), y su memoria crece con cada proceso.
+### Decisión: Java para servicios transaccionales persistentes
 
-### Por qué igual elegimos Java/Spring Boot (argumentos técnicos y económicos)
-1. **Requisito del proyecto:** la pauta exige Java 11 y Spring Boot, y el Laboratorio 3 ya usaba ese stack (continuidad).
-2. **Ecosistema para esta arquitectura, integrado y probado:** Resilience4j (Circuit Breaker, Retry, TimeLimiter con
-   métricas en Actuator), Spring Cloud Gateway, transacciones declarativas (`@Transactional`), Flyway, Bean Validation y
-   Actuator. En Python existen equivalentes (tenacity, pybreaker, Alembic, Kong/Nginx), pero son piezas separadas que
-   habría que integrar y probar.
-3. **Corrección en dinero:** tipado estático y `BigDecimal` en todo el código; errores de tipo se detectan al compilar.
-   En Python `Decimal` existe, pero el tipado es opcional.
-4. **Costo de infraestructura igual a esta escala:** la diferencia de ~100 MiB por servicio no cambia el tamaño de
-   instancia (los 3 servicios + PostgreSQL caben en una t3.small de 2 GiB con Java), ni el costo en Fargate (el mínimo
-   de 0,5 GB por tarea cubre ambos). Ver §6.
-5. **Cuándo elegiríamos Python:** si la arquitectura fuera **serverless** (Lambda), el arranque de 1,2 s frente a
-   4,6–7,4 s pesa mucho en los *cold starts*; o con cientos de contenedores, donde la memoria por contenedor sí cambia el costo.
+Elegimos **Java/Spring por el control transaccional y operativo que necesita la Saga**. Los DTO tipados y BigDecimal hacen explícitos los contratos y montos; Bean Validation valida la entrada. `@Transactional` agrupa saldo/movimiento y estado/historial/outbox, y Resilience4j aplica políticas configurables alrededor del cliente HTTP con métricas y circuitos separados. Esta combinación permite auditar dónde se confirma, revierte o recupera una operación.
 
----
+El benchmark aporta evidencia favorable concreta: con una vCPU, Java obtuvo aproximadamente **17% más débitos/s y 25% más lecturas/s**, y su memoria se mantuvo en 207–208 MiB al comparar una y dos vCPU. La JVM atiende solicitudes con hilos en un proceso persistente y la aplicación completa ya demostró integridad y resiliencia en EC2. El SDK Java usa el rol IAM para SQS sin claves incrustadas; los contenedores permiten evaluar ECS conservando el artefacto.
 
-## 6. Dinero y rendimiento: comparación de arquitecturas
+Python es compatible con AWS y también ofrece Decimal y bibliotecas transaccionales. Usó menos memoria y arrancó antes, y ganó débitos con dos vCPU. Conservamos esos datos: elegir Java no exige negar ventajas de Python. Para esta aplicación importa el conjunto de contratos, transacciones y resiliencia de servicios que permanecen encendidos. El benchmark de cuentas no representa dos plataformas completas ni cold starts Lambda.
 
-Precios on-demand de AWS us-east-1 (aproximados, diciembre de 2026), 730 h/mes.
+### Elección de PostgreSQL 16
 
-| # | Arquitectura | Componentes | Costo mensual aprox. | Disponibilidad | Escalabilidad |
-|---|---|---|---|---|---|
-| A | **Actual: 1 EC2 t3.small + Docker** | EC2 USD 15,2 + EBS 20 GB USD 1,6 + IPv4 USD 3,7 + SQS/CloudWatch/S3 < USD 1 | **≈ USD 21** | Una instancia en una zona (punto único de falla) | Vertical (cambiar tamaño) |
-| B | 1 EC2 t3.medium | EC2 USD 30,4 + EBS + IPv4 | ≈ USD 36 | Igual que A | Vertical, el doble de RAM |
-| C | 2 EC2 t3.small + ALB + RDS | 2 × USD 20,5 + ALB USD 16,4 + LCU ~USD 5,8 + IPv4 ALB USD 7,3 + RDS db.t4g.micro USD 11,7 + almacenamiento USD 2,3 | ≈ USD 85 | Alta (2 zonas) | Horizontal |
-| D | ECS Fargate (3 tareas de 0,25 vCPU / 0,5 GB) + ALB + RDS | 3 × USD 9,0 + ALB ~USD 22 + IPv4 ~USD 11 + RDS ~USD 14 | ≈ USD 74 | Alta | Horizontal, sin administrar servidores |
-| E | Lambda + API Gateway HTTP + RDS + RDS Proxy | ~USD 2,9 por millón de solicitudes + RDS ~USD 14 + RDS Proxy ~USD 22 | ≈ USD 36 en reposo | Alta | Automática; *cold start* de Java de varios segundos |
+PostgreSQL implementa directamente las reglas del diseño: `NUMERIC(15,2)`, restricciones CHECK/UNIQUE/FK, bloqueo de filas y advisory locks, transacciones y `FOR UPDATE SKIP LOCKED` para el outbox. JDBC y Flyway conectan y versionan la persistencia. El motor no tiene licencia comercial por núcleo y se puede evaluar su migración a RDS PostgreSQL manteniendo SQL, tras validar permisos y migraciones.
 
-**Costo por transacción con la arquitectura actual (A):** con el rendimiento sostenido medido **en la EC2 real**
-(~65 transferencias completas por segundo), una t3.small podría procesar del orden de **170 millones de transferencias al mes**
-por ≈ USD 21, es decir **≈ USD 0,00012 por cada mil transferencias**. El límite real de la t3.small es su
-**crédito de CPU** (línea base del 20 % por vCPU): con carga sostenida al 100 % se cobran créditos adicionales
-(~USD 0,05 por vCPU-hora), lo que llevaría a una instancia de la familia m/c.
+MySQL/InnoDB también es viable y compatible con RDS, pero requiere adaptar y verificar las consultas específicas. DynamoDB tiene transacciones y escrituras condicionales, aunque exige rediseñar claves, accesos y controles hoy expresados con relaciones/SQL. La elección no se basa en afirmar una compatibilidad AWS exclusiva de PostgreSQL.
 
-**Conclusión económica:** para un laboratorio con tráfico bajo y presupuesto limitado, **A es la opción correcta**
-(4 veces más barata que C/D). Si el sistema pasara a producción, el siguiente paso sería **C o D** para eliminar el
-punto único de falla, y **RDS** para respaldos automáticos; ese cambio cuesta ~USD 55–65 adicionales al mes.
+## 6. Evaluación económica de cinco arquitecturas
 
----
+El modelo utiliza us-east-1, Linux/x86, 730 h/mes, sin impuestos, créditos ni Free Tier. La demanda de referencia supone 100.000 transferencias completadas y 300.000 solicitudes API mensuales. Los tamaños, réplicas y red están definidos en [parámetros](costos/parametros.json), y el [resultado](costos/resultado.json) se calcula con `scripts/estimar-costos.py`.
+
+| Alternativa | Costo directo USD/mes | Provisión operativa | Presupuesto | Con contingencia 20% |
+|---|---:|---:|---:|---:|
+| A. EC2 t3.small actual | 20,51 | 10,00 | **30,51** | 36,61 |
+| B. EC2 t3.medium | 35,76 | 10,00 | 45,76 | 54,92 |
+| C. Dos EC2, ALB y RDS Multi-AZ | 122,63 | 10,00 | 132,63 | 159,15 |
+| D. Seis tareas Fargate, ALB y RDS Multi-AZ | 211,64 | 10,00 | 221,64 | 265,96 |
+| E. Lambda, HTTP API y RDS Multi-AZ | 155,78 | 10,00 | 165,78 | 198,94 |
+
+**La provisión de 10 USD no es una tarifa AWS ni consumo medido.** Presupuesta mensajería, logs, S3, frontend estático donde corresponda y tráfico dentro del perfil acotado del JSON. El margen tampoco garantiza un techo. El modelo excluye horas de trabajo, soporte pago y un dominio propio. El costo unitario por mil transferencias supuestas es 0,31 / 0,46 / 1,33 / 2,22 / 1,66 USD, respectivamente; no es un resultado de rendimiento ni precio comercial.
+
+- A/B: una zona, sin alta disponibilidad. Base con disco 20 GB e IPv4; Caddy sirve la interfaz.
+- C: dos t3.small con dos discos/IPv4, ALB con dos IPv4 y una LCU media supuesta; RDS db.t4g.small Multi-AZ, 20 GiB gp3. Aplicaciones públicas con entrada restringida al ALB y salida por Internet Gateway; RDS privado. No añade NAT.
+- D: dos réplicas de cada uno de los tres servicios, 0,5 vCPU y 1 GiB por tarea, seis IPv4 y el ALB/RDS de C. El tamaño es una propuesta por validar, no un benchmark Fargate.
+- E: un millón de ejecuciones Lambda de 0,5 s a 1 GiB (supuesto), HTTP API 300.000 solicitudes, RDS Multi-AZ y Proxy de dos vCPU; dos NAT zonales y sus IPv4 para salida. La red suma 73 USD/mes antes de procesamiento. No incluye Provisioned Concurrency ni SnapStart.
+
+Las tarifas Multi-AZ de RDS **ya incluyen** primario/reserva y su almacenamiento redundante: 0,065 USD/h y 0,23 USD/GiB-mes; no se multiplican otra vez. La [evidencia del catálogo](costos/tarifas-catalogo.json) conserva SKU y fecha. A/B y C–E compran niveles distintos de redundancia; las alternativas todavía requieren implementación y pruebas de failover.
+
+**Sensibilidad:** A con ambas vCPU al 100% todo el mes y créditos agotados añadiría unos 58,40 USD bajo Unlimited: presupuesto 88,91 antes de otros aumentos. En E, pasar de 0,5 a 2 s por ejecución aumenta el presupuesto a 190,78. Son supuestos, no facturas ni garantías. Una prueba breve no permite extrapolar transferencias mensuales a costo fijo.
+
+**Decisión:** A responde al laboratorio por gasto y complejidad reducidos; C es la primera evolución a evaluar si se exige continuidad entre zonas, con 102,12 USD/mes adicionales frente a A bajo este modelo. T3.medium sirve para más RAM. D delega servidores pero paga seis réplicas; E conserva costos permanentes de base, Proxy y red aunque la ejecución varíe con uso.
+
+**Uso académico acotado:** ocho sesiones de cuatro horas, EBS todo el mes e IPv4 solo en esas 32 h dan base 2,43 USD; con provisión específica 2 USD y margen 20%, 5,31 USD. Al detener/iniciar cambia la IP automática y hay que actualizar dominio/certificado/URL. Budget de 10 USD es una alerta, no un apagado automático.
+
+```bash
+python scripts/estimar-costos.py --verificar
+python scripts/estimar-costos.py --lambda-segundos 2
+python scripts/estimar-costos.py --reserva 20 --json
+```
+
+Fuentes oficiales: [T3](https://aws.amazon.com/ec2/instance-types/t3/), [EBS](https://aws.amazon.com/ebs/pricing/), [IPv4/NAT](https://aws.amazon.com/vpc/pricing/), [ALB](https://aws.amazon.com/elasticloadbalancing/pricing/), [RDS PostgreSQL](https://aws.amazon.com/rds/postgresql/pricing/), [Proxy](https://aws.amazon.com/rds/proxy/pricing/), [Fargate](https://aws.amazon.com/fargate/pricing/), [Lambda](https://aws.amazon.com/lambda/pricing/), [HTTP API](https://aws.amazon.com/api-gateway/pricing/). Los parámetros separan las tarifas de las cantidades supuestas.
 
 ## 7. Presentación y lenguaje corporal
 

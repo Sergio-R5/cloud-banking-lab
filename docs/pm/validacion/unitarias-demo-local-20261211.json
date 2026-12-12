@@ -1,0 +1,16 @@
+[
+  {
+    "name": "cl.utem.cloudbanking.cuentas.CuentaServicioTest",
+    "tests": "5",
+    "errors": "0",
+    "failures": "0",
+    "time": "2.13"
+  },
+  {
+    "name": "cl.utem.cloudbanking.transferencias.saga.SagaOrquestadorTest",
+    "tests": "6",
+    "errors": "0",
+    "failures": "0",
+    "time": "2.05"
+  }
+]

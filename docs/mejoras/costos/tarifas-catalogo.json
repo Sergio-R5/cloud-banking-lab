@@ -1,0 +1,117 @@
+[
+  {
+    "service": "AmazonRDS",
+    "sku": "5SY529FVXY3EARD8",
+    "publication_date": "2026-12-11T21:59:08Z",
+    "attributes": {
+      "servicecode": "AmazonRDS",
+      "location": "US East (N. Virginia)",
+      "locationType": "AWS Region",
+      "instanceType": "db.t4g.small",
+      "currentGeneration": "Yes",
+      "instanceFamily": "General purpose",
+      "vcpu": "2",
+      "physicalProcessor": "AWS Graviton2",
+      "memory": "2 GiB",
+      "storage": "EBS Only",
+      "networkPerformance": "Up to 5 Gigabit",
+      "processorArchitecture": "64-bit",
+      "engineCode": "14",
+      "databaseEngine": "PostgreSQL",
+      "licenseModel": "No license required",
+      "deploymentOption": "Multi-AZ",
+      "usagetype": "Multi-AZUsage:db.t4g.small",
+      "operation": "CreateDBInstance:0014",
+      "instanceTypeFamily": "T4G",
+      "normalizationSizeFactor": "2",
+      "regionCode": "us-east-1",
+      "servicename": "Amazon Relational Database Service",
+      "unbundledLicensing": "FALSE"
+    },
+    "unit": "Hrs",
+    "usd": "0.0650000000",
+    "description": "$ 0.065 per RDS db.t4g.small Multi-AZ instance hour (or partial hour) running PostgreSQL"
+  },
+  {
+    "service": "AmazonRDS",
+    "sku": "AHVT2C6WP2BB5BXQ",
+    "publication_date": "2026-12-11T21:59:08Z",
+    "attributes": {
+      "servicecode": "AmazonRDS",
+      "location": "US East (N. Virginia)",
+      "locationType": "AWS Region",
+      "vcpu": "1",
+      "engineCode": "14",
+      "databaseEngine": "PostgreSQL",
+      "usagetype": "USE1-RDS:ProxyUsage",
+      "operation": "CreateDBProxy:0014",
+      "regionCode": "us-east-1",
+      "servicename": "Amazon Relational Database Service"
+    },
+    "unit": "Hrs",
+    "usd": "0.0150000000",
+    "description": "$0.015 per hour per vCPU of the RDS PostgreSQL instances associated with an RDS Proxy"
+  },
+  {
+    "service": "AmazonRDS",
+    "sku": "J7S7KD4WFDNQWKNX",
+    "publication_date": "2026-12-11T21:59:08Z",
+    "attributes": {
+      "servicecode": "AmazonRDS",
+      "location": "US East (N. Virginia)",
+      "locationType": "AWS Region",
+      "storageMedia": "SSD",
+      "volumeType": "General Purpose-GP3",
+      "minVolumeSize": "5 GB",
+      "maxVolumeSize": "16 TB",
+      "engineCode": "14",
+      "databaseEngine": "PostgreSQL",
+      "deploymentOption": "Multi-AZ",
+      "usagetype": "RDS:Multi-AZ-GP3-Storage",
+      "operation": "CreateDBInstance:0014",
+      "regionCode": "us-east-1",
+      "servicename": "Amazon Relational Database Service"
+    },
+    "unit": "GB-Mo",
+    "usd": "0.2300000000",
+    "description": "$0.23 per GB-month of provisioned GP3 storage for Multi-AZ deployments running PostgreSQL"
+  },
+  {
+    "service": "AmazonECS",
+    "sku": "8CESGAFWKAJ98PME",
+    "publication_date": "2026-12-10T17:55:00Z",
+    "attributes": {
+      "servicecode": "AmazonECS",
+      "location": "US East (N. Virginia)",
+      "locationType": "AWS Region",
+      "tenancy": "Shared",
+      "usagetype": "USE1-Fargate-vCPU-Hours:perCPU",
+      "operation": "",
+      "cputype": "perCPU",
+      "regionCode": "us-east-1",
+      "servicename": "Amazon Elastic Container Service"
+    },
+    "unit": "hours",
+    "usd": "0.0404800000",
+    "description": "AWS Fargate - vCPU - US East (N.Virginia)"
+  },
+  {
+    "service": "AmazonECS",
+    "sku": "PBZNQUSEXZUC34C9",
+    "publication_date": "2026-12-10T17:55:00Z",
+    "attributes": {
+      "servicecode": "AmazonECS",
+      "location": "US East (N. Virginia)",
+      "locationType": "AWS Region",
+      "tenancy": "Shared",
+      "usagetype": "USE1-Fargate-GB-Hours",
+      "operation": "",
+      "memorytype": "perGB",
+      "regionCode": "us-east-1",
+      "servicename": "Amazon Elastic Container Service"
+    },
+    "unit": "hours",
+    "usd": "0.0044450000",
+    "description": "AWS Fargate - Memory  - US East (N.Virginia)"
+  }
+]

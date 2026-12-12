@@ -25,3 +25,6 @@ evidencias/
 __pycache__/
 benchmark/resultados/
 respaldos/
+
+# Frontend: dependencias de pruebas
+node_modules/

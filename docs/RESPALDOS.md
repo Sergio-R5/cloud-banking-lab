@@ -9,7 +9,7 @@ La base `banking` vive en el volumen de la EC2. Si se elimina o reemplaza la ins
 | Frecuencia | Diaria a las 03:00 UTC (timer systemd `cloud-banking-respaldo.timer`, instalado por `infra/aws/arranque-ec2.sh`). A mano antes de eliminar el stack. |
 | Ubicación | Bucket S3 privado del proyecto, prefijo `respaldos/<fecha>/`, cifrado AES256, acceso público bloqueado, solo TLS. El nombre del bucket está en el parámetro SSM `/cloud-banking/bucket-evidencias`. |
 | Retención | 14 días en S3 (regla de ciclo de vida) y los 7 más recientes en la instancia (`respaldos/`, ignorado por git). |
-| RPO / RTO | RPO 24 h. La restauración de miles de registros tarda menos de 1 s; el RTO está dominado por levantar el stack (unos 5 min). |
+| RPO / RTO | RPO objetivo de 24 h, condicionado a respaldos diarios exitosos y supervisados. `pg_restore` tardó menos de 1 s en la prueba, pero el RTO completo (infraestructura, secretos, API, TLS/DNS y validación) aún no se midió; no se garantiza recuperación en 5 min. |
 
 ## Estado en AWS
 

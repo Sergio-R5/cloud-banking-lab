@@ -40,6 +40,8 @@ jobs:
           test "$(grep -E '^ +published: ' aws-config.yml | tr -d ' "' | sort -u)" = "published:443"
       - name: shellcheck de los scripts
         run: shellcheck -S error infra/aws/*.sh scripts/*.sh db/init/*.sh
+      - name: Verificar presupuesto publicado
+        run: python3 scripts/estimar-costos.py --verificar
 
   e2e:
     name: Demo end-to-end (docker compose)
@@ -57,7 +59,7 @@ jobs:
           ADMIN_TOKEN=ci-$(openssl rand -hex 8)
           EOF
       - name: Levantar el entorno
-        run: docker compose up -d --build
+        run: docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
       - name: Ejecutar la demo (todas las evidencias)
         run: bash scripts/demo.sh
       - name: Prueba de carga (miles de transacciones)
@@ -75,6 +77,19 @@ jobs:
           docker compose logs --no-color > evidencias/docker-compose.log
           grep -E "SAGA|OUTBOX|Evento|DUPLICADO|FALLA SIMULADA" evidencias/docker-compose.log | head -n 150
           grep -q "Evento DUPLICADO ignorado" evidencias/docker-compose.log
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar navegador de prueba
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Probar frontend contra la API real
+        working-directory: frontend
+        run: npm test
       - name: Guardar evidencias
         if: always()
         uses: actions/upload-artifact@v4
@@ -83,4 +98,4 @@ jobs:
           path: evidencias/
       - name: Apagar
         if: always()
-        run: docker compose down -v
+        run: docker compose -f docker-compose.yml -f docker-compose.demo.yml down -v

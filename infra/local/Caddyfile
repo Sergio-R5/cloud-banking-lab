@@ -1,0 +1,12 @@
+:8090 {
+	header X-Content-Type-Options "nosniff"
+	redir /demo /demo/ 308
+	handle_path /demo/* {
+		root * /srv/frontend
+		header Cache-Control "no-store"
+		file_server
+	}
+	handle {
+		reverse_proxy gateway:8080
+	}
+}

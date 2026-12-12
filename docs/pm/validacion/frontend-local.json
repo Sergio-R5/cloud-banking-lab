@@ -1,0 +1,167 @@
+{
+  "dateUtc": "2026-12-12T00:32:21.124Z",
+  "environment": "local Docker, PostgreSQL y ElasticMQ; navegador real sin mocks",
+  "passed": true,
+  "checks": [
+    {
+      "name": "API disponible a través del proxy de la interfaz",
+      "passed": true
+    },
+    {
+      "name": "/demo redirige a /demo/",
+      "passed": true
+    },
+    {
+      "name": "Un archivo estático inexistente responde 404",
+      "passed": true
+    },
+    {
+      "name": "El proxy no publica pruebas ni dependencias del frontend",
+      "passed": true
+    },
+    {
+      "name": "Las rutas internas siguen bloqueadas",
+      "passed": true
+    },
+    {
+      "name": "Administración sin token responde 401",
+      "passed": true
+    },
+    {
+      "name": "Datos inválidos rechazados por el backend: HTTP 400",
+      "passed": true
+    },
+    {
+      "name": "Crear cuenta origen desde el formulario",
+      "passed": true
+    },
+    {
+      "name": "Crear cuenta destino desde el formulario",
+      "passed": true
+    },
+    {
+      "name": "Transferencia exitosa: HTTP 201 y COMPLETADA",
+      "passed": true
+    },
+    {
+      "name": "Saldos después del abono: 900 y 100",
+      "passed": true
+    },
+    {
+      "name": "Reintento conserva UUID y no vuelve a debitar",
+      "passed": true
+    },
+    {
+      "name": "Misma clave con datos distintos: HTTP 409 visible",
+      "passed": true
+    },
+    {
+      "name": "Fondos insuficientes: rechazo de negocio visible",
+      "passed": true
+    },
+    {
+      "name": "Rechazo conserva saldo",
+      "passed": true
+    },
+    {
+      "name": "Consulta de historial muestra estados reales",
+      "passed": true
+    },
+    {
+      "name": "Movimientos muestran débito y UUID",
+      "passed": true
+    },
+    {
+      "name": "IDs de cuenta se conservan al recargar",
+      "passed": true
+    },
+    {
+      "name": "Cinco solicitudes concurrentes: un UUID y un débito",
+      "passed": true
+    },
+    {
+      "name": "Veinte solicitudes: 10 completadas, 10 rechazadas y saldo total conservado",
+      "passed": true
+    },
+    {
+      "name": "Token inválido muestra el rechazo 401",
+      "passed": true
+    },
+    {
+      "name": "Token válido permite restablecer los dos circuitos",
+      "passed": true
+    },
+    {
+      "name": "Falla de crédito: compensación visible y origen recuperado",
+      "passed": true
+    },
+    {
+      "name": "Historial de la falla muestra la compensación",
+      "passed": true
+    },
+    {
+      "name": "Crédito lento se informa con el estado real, sin asumir falla",
+      "passed": true
+    },
+    {
+      "name": "La operación lenta alcanza un estado final consultable",
+      "passed": true
+    },
+    {
+      "name": "Tras recuperar, las dos cuentas conservan 1000",
+      "passed": true
+    },
+    {
+      "name": "El token no se almacena en localStorage",
+      "passed": true
+    },
+    {
+      "name": "El titular se muestra como texto y no ejecuta HTML",
+      "passed": true
+    },
+    {
+      "name": "Vista móvil sin desbordamiento horizontal",
+      "passed": true
+    },
+    {
+      "name": "Navegador sin errores JavaScript",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "baseRevision": "1158a13",
+  "workingBranch": "feat/demo-frontend-defensa-final",
+  "sourceSha256": {
+    "frontend/public/index.html": "51cce45d6b294bbb5554ba490d1a8296d657fa0dcd9f4cb4615d4baab4f5ea47",
+    "frontend/public/app.js": "eddf84f021f16b3b2c0588d966765bb1712838ed4ce692ab75a8fa1a23f18d66",
+    "frontend/public/styles.css": "044aad11690037e00e24e8e99f1fe6b6041defe2ddbf0f1869c9b126f7021d40",
+    "frontend/tests/demo.mjs": "7504dd11c7dddf5ac0b9ea66a7ac31faed9c59615b23dc5e66aae49dc88c13ba",
+    "docker-compose.demo.yml": "ffd89685370b7d6ee6ce41e4676b1709ac93c7786717d3d6f2a4c0c914e2e62b",
+    "docker-compose.aws.yml": "9e7b5f4409398a9fbe702ba14a9bd0a4eda1d34b1f48b66c044f50b58f547a0f",
+    "infra/local/Caddyfile": "d285fedb8225cd56611b981b1baed6d59131882ed8487558899c7bea08818e1e",
+    "infra/aws/Caddyfile": "b928040a3d0bc979208bb3eb9c0a5b5b3a7a9b2be791ccdeda0de09b2ed67dd2"
+  },
+  "regression": {
+    "apiDemo": {
+      "passed": 55,
+      "failed": 0,
+      "environment": "local, BASE_URL=http://localhost:8090"
+    },
+    "integration": {
+      "passed": 6,
+      "failed": 0
+    },
+    "unit": {
+      "tests": 11,
+      "failures": 0,
+      "errors": 0
+    },
+    "configuration": {
+      "localCompose": true,
+      "localCaddy": true,
+      "awsComposeOnly443": true,
+      "awsCaddyValidatedLocally": true
+    },
+    "awsDeploymentPerformed": false
+  }
+}

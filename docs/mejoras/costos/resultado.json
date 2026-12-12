@@ -1,0 +1,88 @@
+{
+  "region": "us-east-1",
+  "price_date": "2026-12-11",
+  "scenario_only": true,
+  "architectures": [
+    {
+      "code": "A",
+      "architecture": "EC2 t3.small actual",
+      "components": {
+        "EC2": 15.26,
+        "EBS 20 GB": 1.6,
+        "Una IPv4": 3.65,
+        "Provisión de operación": 10.0
+      },
+      "direct_usd": 20.51,
+      "operations_allowance_usd": 10.0,
+      "budget_usd": 30.51,
+      "budget_with_contingency_usd": 36.61,
+      "budget_per_1000_completed_transfers_usd": 0.31
+    },
+    {
+      "code": "B",
+      "architecture": "EC2 t3.medium",
+      "components": {
+        "EC2": 30.51,
+        "EBS 20 GB": 1.6,
+        "Una IPv4": 3.65,
+        "Provisión de operación": 10.0
+      },
+      "direct_usd": 35.76,
+      "operations_allowance_usd": 10.0,
+      "budget_usd": 45.76,
+      "budget_with_contingency_usd": 54.92,
+      "budget_per_1000_completed_transfers_usd": 0.46
+    },
+    {
+      "code": "C",
+      "architecture": "Dos EC2 + ALB + RDS Multi-AZ",
+      "components": {
+        "Dos EC2": 30.51,
+        "Dos EBS de 20 GB": 3.2,
+        "Dos IPv4 EC2": 7.3,
+        "ALB, una LCU media y dos IPv4": 29.57,
+        "RDS Multi-AZ y 20 GiB": 52.05,
+        "Provisión de operación": 10.0
+      },
+      "direct_usd": 122.63,
+      "operations_allowance_usd": 10.0,
+      "budget_usd": 132.63,
+      "budget_with_contingency_usd": 159.15,
+      "budget_per_1000_completed_transfers_usd": 1.33
+    },
+    {
+      "code": "D",
+      "architecture": "Fargate, seis tareas + ALB + RDS Multi-AZ",
+      "components": {
+        "Seis tareas de 0.5 vCPU / 1 GiB": 108.12,
+        "Seis IPv4 de tareas": 21.9,
+        "ALB, una LCU media y dos IPv4": 29.57,
+        "RDS Multi-AZ y 20 GiB": 52.05,
+        "Provisión de operación": 10.0
+      },
+      "direct_usd": 211.64,
+      "operations_allowance_usd": 10.0,
+      "budget_usd": 221.64,
+      "budget_with_contingency_usd": 265.96,
+      "budget_per_1000_completed_transfers_usd": 2.22
+    },
+    {
+      "code": "E",
+      "architecture": "Lambda + HTTP API + RDS Multi-AZ",
+      "components": {
+        "Lambda GB-s": 8.33,
+        "Lambda solicitudes": 0.2,
+        "HTTP API": 0.3,
+        "RDS Multi-AZ y 20 GiB": 52.05,
+        "RDS Proxy, dos vCPU": 21.9,
+        "Dos NAT y dos IPv4": 73.0,
+        "Provisión de operación": 10.0
+      },
+      "direct_usd": 155.78,
+      "operations_allowance_usd": 10.0,
+      "budget_usd": 165.78,
+      "budget_with_contingency_usd": 198.94,
+      "budget_per_1000_completed_transfers_usd": 1.66
+    }
+  ]
+}
