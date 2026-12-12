@@ -13,7 +13,8 @@ La [validación del laboratorio](VALIDACION.md) reúne procedimientos y resultad
 | Capacidad | 13.500 transferencias en AWS (14/14) y 4800 en cada CI; benchmark Java vs Python | Validado: unas 65 transferencias/s en t3.small; pruebas de horas pendientes | Dev + Security + DB |
 | Informe y presentación | LaTeX/PDF y PowerPoint/PDF integrados | Revisar la versión final por área | PM + todos |
 | Correo y coordinación | Mensaje, planificación y plantilla de acta preparados | Registrar envío, reuniones y acuerdos reales | PM |
-| Defensa | Presentación de 27 diapositivas dividida por rol y [guion por rol](presentacion/GUION_POR_ROL.md) | Realizar dos ensayos cronometrados y grabar el respaldo | Todos |
+| Frontend | [Procedimiento](../DEMO_WEB.md) y [pruebas de navegador](validacion/frontend-local.json) | Validado en local contra API real; nueva publicación AWS pendiente | PM + Dev + Security |
+| Defensa | 29 diapositivas principales y 6 de anexo; [guion](presentacion/GUION_POR_ROL.md) con tiempo para demo | Dos ensayos, tres checkpoints reales y video de respaldo por registrar | Todos |
 
 ## Participación de cada integrante
 

@@ -50,6 +50,14 @@ Diagramas completos (Mermaid), flujo de la Saga, estados, resiliencia y modelo d
 
 ## Ejecutar en local
 
+**Interfaz web de demostración:** seguir [Demo web NubeBank](docs/DEMO_WEB.md). Con `.env` configurado:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+```
+
+Abrir **http://localhost:8090/demo/**. Permite operar cuentas y transferencias reales del laboratorio y demostrar idempotencia, concurrencia y recuperación. La configuración para servirla en la EC2 existente está incluida; su validación nueva es local.
+
 Requisitos: **Docker Desktop** (no se necesita Java ni Maven: se compila dentro de Docker).
 
 ```bash
@@ -117,8 +125,10 @@ Toda la infraestructura está como código en [`infra/aws/cloudbanking-infra.yam
 ```bash
 git clone https://github.com/Sergio-R5/cloud-banking-lab.git && cd cloud-banking-lab
 bash infra/aws/desplegar.sh          # secretos en SSM + stack + espera a que la API responda (~10 min)
-BASE_URL=<UrlApi>   # https://<ip-con-guiones>.sslip.io ADMIN_TOKEN=$(aws ssm get-parameter --name /cloud-banking/admin-token \
-  --with-decryption --query Parameter.Value --output text) bash scripts/demo.sh
+export BASE_URL="https://<dominio-de-la-api>"
+export ADMIN_TOKEN="$(aws ssm get-parameter --name /cloud-banking/admin-token \
+  --with-decryption --query Parameter.Value --output text)"
+bash scripts/demo.sh
 bash infra/aws/eliminar.sh           # borra todo lo facturable al terminar
 ```
 

@@ -1,0 +1,7 @@
+{
+  "name": "cloud-banking-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node tests/demo.mjs"},
+  "devDependencies": {"playwright": "1.62.1"}
+}

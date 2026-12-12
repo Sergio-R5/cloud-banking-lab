@@ -25,12 +25,14 @@ nombre del bucket) están **enmascarados**; las versiones completas quedan en el
 ## Cómo se generan
 ```bash
 # En AWS CloudShell, desde la raíz del repositorio:
-BASE_URL=<UrlApi>   # https://<ip-con-guiones>.sslip.io ADMIN_TOKEN=$(aws ssm get-parameter --name /cloud-banking/admin-token \
-  --with-decryption --query Parameter.Value --output text) bash scripts/demo.sh > ~/demo-aws.log 2>&1
+export BASE_URL="https://<dominio-de-la-api>"
+export ADMIN_TOKEN="$(aws ssm get-parameter --name /cloud-banking/admin-token \
+  --with-decryption --query Parameter.Value --output text)"
+bash scripts/demo.sh > ~/demo-aws.log 2>&1
 # En la EC2 (Session Manager): sudo bash /opt/cloud-banking-lab/infra/aws/probar-permisos.sh > permisos.log
 DEMO_LOG=~/demo-aws.log PERMISOS_LOG=~/permisos.log bash infra/aws/recolectar-evidencias.sh
 ```
 
 ## Fuera de lo validado
-- Restauración desde respaldo de PostgreSQL (issue del rol Database).
+- Recuperación completa ante pérdida de la instancia con RTO medido. La restauración de PostgreSQL sí está verificada en el registro del 11-12-2026.
 - Alta disponibilidad: hay una sola EC2 en una zona (decisión de costo documentada).

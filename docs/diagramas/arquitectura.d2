@@ -1,12 +1,16 @@
 **.style.font-size: 24
 direction: down
-cliente: "Cliente ficticio\ncurl / Postman"
-ec2: "EC2 · configuración definida" {
+cliente: "Navegador NubeBank\ncurl / Postman"
+ec2: "EC2 · una instancia en una zona" {
   style.fill: "#EFF6FF"
-  gateway: "Gateway\n443 AWS (vía Caddy) / 8080 local"
+  caddy: "Caddy\nHTTPS 443 en AWS"
+  frontend: "Interfaz estática /demo/\nValidada local · preparada para AWS"
+  gateway: "Spring Cloud Gateway\nAPI interna :8080"
   transferencias: "transferencias-service\nSaga y outbox"
   cuentas: "cuentas-service\nSaldos y movimientos"
   postgres: "PostgreSQL 16\nEsquemas y usuarios separados"
+  caddy -> frontend: Archivos estáticos
+  caddy -> gateway: Rutas de API
   gateway -> transferencias
   gateway -> cuentas
   transferencias -> cuentas: REST idempotente
@@ -15,7 +19,7 @@ ec2: "EC2 · configuración definida" {
 }
 sqs: "SQS + DLQ\nEventos finales · deduplicación"
 operacion: "Operación AWS con rol IAM\nSSM: secretos y acceso\nCloudWatch: logs con cid\nS3 privado: evidencias"
-cliente -> ec2.gateway: "HTTPS 443 · TLS (Caddy)"
+cliente -> ec2.caddy: "HTTPS 443 · API y web"
 ec2.transferencias -> sqs: Publicar outbox
 sqs -> ec2.cuentas: Consumir
 ec2 -> operacion: "Permisos acotados" {

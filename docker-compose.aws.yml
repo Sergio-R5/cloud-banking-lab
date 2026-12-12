@@ -71,6 +71,7 @@ services:
       DOMINIO: ${DOMINIO:?}
     volumes:
       - ./infra/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/public:/srv/frontend:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

@@ -1,0 +1,12 @@
+# Interfaz local con el mismo proxy HTTP/API que se usa en AWS.
+# docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+services:
+  demo:
+    image: caddy:2.8.4-alpine
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - ./infra/local/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/public:/srv/frontend:ro
+    depends_on:
+      - gateway

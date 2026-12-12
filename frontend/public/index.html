@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NubeBank · Equipo Alan Turing</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#inicio"><span class="brand-mark">N</span>NubeBank<span class="brand-sub">CLOUD BANKING LAB</span></a>
+    <nav aria-label="Secciones">
+      <a href="#inicio">01 <span>Resumen</span></a><a href="#cuentas">02 <span>Cuentas</span></a>
+      <a href="#transferir">03 <span>Transferencias</span></a><a href="#laboratorio">04 <span>Laboratorio</span></a>
+    </nav>
+    <div class="sidebar-foot"><span class="dot"></span> Equipo Alan Turing<p>Computación en la Nube<br>UTEM · INFO8002</p></div>
+  </aside>
+  <main id="inicio">
+    <header><span>ENTORNO DE DEMOSTRACIÓN</span><span id="connection" role="status">Comprobando API…</span></header>
+    <section class="intro"><div><p class="eyebrow">DINERO FICTICIO. RESULTADOS REALES DE LA API.</p><h1>Una transferencia,<br>de principio a fin.</h1><p>Crea cuentas y sigue cómo los microservicios coordinan el dinero, incluso cuando una operación se repite o un servicio falla.</p></div><div class="intro-note"><span>PRUEBA DE CONCEPTO</span><strong>El saldo cuenta<br>la historia.</strong><p>Observa el débito, el abono y la recuperación en los movimientos de cada cuenta.</p></div></section>
+    <div class="notice">Laboratorio académico sin fondos ni datos personales reales. Las cuentas visibles pertenecen a esta sesión del navegador, no a un cliente autenticado.</div>
+    <section id="cuentas" class="section">
+      <div class="section-head"><div><p class="eyebrow">01 / CUENTAS</p><h2>Prepara el escenario</h2></div><button id="refresh" class="secondary">Actualizar saldos</button></div>
+      <div class="account-layout">
+        <div class="panel"><h3>Nueva cuenta ficticia</h3><form id="account-form"><label>Titular de prueba<input id="holder" required maxlength="120" value="Cuenta Demo A" autocomplete="off"></label><label>Saldo inicial · CLP<input id="initial" type="number" min="0" max="9999999999999" step="0.01" value="1000" required></label><button>Crear cuenta</button></form><form id="lookup-form" class="lookup"><label>Recuperar una cuenta por ID<input id="lookup-id" type="number" min="1" step="1" required placeholder="ID de la API"></label><button class="secondary">Consultar</button></form></div>
+        <div><div id="account-list" class="account-list"><p class="empty">Crea tu primera cuenta para comenzar.</p></div><p class="small">Los IDs se conservan al recargar. Si una cuenta ya no existe, la interfaz lo indica.</p></div>
+      </div>
+      <details id="movements-panel"><summary>Movimientos de la cuenta seleccionada</summary><div id="movements" class="table-wrap"><p>Selecciona «Movimientos» en una cuenta.</p></div></details>
+    </section>
+    <section id="transferir" class="section">
+      <div class="section-head"><div><p class="eyebrow">02 / TRANSFERENCIAS</p><h2>Envía y verifica</h2></div><span class="small">La API confirma cada resultado</span></div>
+      <div class="transfer-layout"><div class="panel"><form id="transfer-form"><div class="form-row"><label>Cuenta de origen<select id="origin" required><option value="">Crea una cuenta</option></select></label><label>Cuenta de destino<select id="destination" required><option value="">Crea una cuenta</option></select></label></div><label>Monto · CLP<input id="amount" type="number" min="0.01" max="9999999999999" step="0.01" value="100" required></label><label>Clave de la operación<span class="small">Conserva esta clave al reintentar. Una operación distinta usa una nueva.</span><input id="key" required maxlength="100" autocomplete="off"></label><div class="actions"><button id="send">Transferir</button><button type="button" id="new-key" class="secondary">Nueva operación</button></div></form><p class="small">Ante un error de red, consulta el estado y reintenta con la misma clave.</p></div>
+      <div class="result-panel"><p class="eyebrow">ÚLTIMO RESULTADO</p><div id="result" role="status" aria-live="polite"><h3>Listo para transferir</h3><p>El resultado incluirá el estado de negocio, el identificador y la respuesta HTTP.</p></div><button id="inspect" class="secondary" disabled>Consultar estado e historial</button><div id="history"></div></div></div>
+      <details><summary>Respuesta técnica de la última solicitud</summary><pre id="raw">Sin solicitudes todavía.</pre></details>
+    </section>
+    <section id="laboratorio" class="section">
+      <div class="section-head"><div><p class="eyebrow">03 / LABORATORIO</p><h2>¿Qué sucede si…?</h2></div><span class="small">Cada prueba crea cuentas independientes</span></div>
+      <div class="lab-grid"><article class="panel"><span class="step">A</span><h3>La solicitud llega cinco veces</h3><p>Cinco envíos concurrentes comparten una clave. Comparamos los UUID y los movimientos reales para comprobar un solo débito.</p><button id="duplicate">Probar idempotencia</button></article><article class="panel"><span class="step">B</span><h3>Todos usan el mismo saldo</h3><p>Veinte transferencias de $100 compiten por $1.000. Revisamos aprobaciones, rechazos y el saldo total al finalizar.</p><button id="concurrent">Probar concurrencia</button></article></div>
+      <div id="experiment" role="status" aria-live="polite" class="experiment">Los resultados aparecerán aquí al ejecutar una prueba.</div>
+      <details class="operator"><summary>Controles del expositor: fallas y recuperación</summary><p>Estos controles afectan al servicio de cuentas completo. Coordina la prueba y restaura el modo normal al terminar. El token permanece solamente en memoria mientras esta página está abierta.</p><label>Token administrativo<input id="admin-token" type="password" autocomplete="off" placeholder="X-Admin-Token"></label><div class="actions"><button id="normal" class="secondary">Restaurar modo normal</button><button id="failure" class="secondary">Falla de crédito</button><button id="slow" class="secondary">Crédito lento (4 s)</button><button id="circuit" class="secondary">Consultar circuitos</button><button id="reset-circuit" class="secondary">Reiniciar circuito</button></div><p id="operator-result" role="status">Sin cambios administrativos desde esta página.</p><p class="small">Después de activar una falla, realiza una transferencia y consulta su historial. Una respuesta HTTP 202 indica una operación en curso, cuyo resultado debe verificarse.</p></details>
+    </section>
+    <footer><strong>NubeBank / Cloud Banking Lab</strong><span>Equipo Alan Turing · Microservicios en AWS</span></footer>
+  </main>
+  <div id="toast" role="alert" hidden></div>
+</body></html>

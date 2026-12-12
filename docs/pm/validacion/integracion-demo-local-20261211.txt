@@ -1,0 +1,7 @@
+PASS concurrent_funds_3x50
+PASS same_key_32_parallel
+PASS same_key_different_payload_parallel
+PASS schema_isolation
+PASS database_nonnegative_constraint
+PASS recovery_after_cuentas_restart
+{"passed": 6, "failed": 0, "report": "C:\\Users\\UsuarioCompuElite\\Documents\\Codex\\2026-12-03\\hol\\work\\cloud-banking-review\\evidencias\\integracion-129cff9c762e.json"}
